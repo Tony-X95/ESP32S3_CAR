@@ -1,0 +1,65 @@
+#ifndef CONFIG_H
+#define CONFIG_H
+
+#include <Arduino.h>
+#include <stddef.h>
+#include <stdint.h>
+
+// ==================== 1. 运行时可调参数结构体 ====================
+struct RobotConfig {
+    // 编码器与电机驱动参数
+    float pulsesPerRev;
+    int pwmDeadzone;
+    unsigned long pidIntervalMs;
+    float maxRpm;
+    float keyRpm;
+
+    // 麦轮运动学参数
+    float wheelDiameter;
+    float wheelCircum; // 派生值: PI * wheelDiameter
+    float lateralScale;
+    float robotRadius;
+
+    // PID 参数
+    float kp;
+    float ki;
+    float kd;
+    float rpmFilterAlpha;
+    float integralLimit;
+
+    // micro-ROS 发布频率周期 (ms)
+    unsigned long infoPubIntervalMs;
+    unsigned long statusPubIntervalMs;
+    unsigned long configPubIntervalMs; // 0 表示仅在变更或主动请求时发布
+    unsigned long wifiPubIntervalMs;     // 0 表示仅在变更或主动请求时发布
+
+    // Wi-Fi 与传输方式配置
+    char wifiSsid[33];
+    char wifiPassword[65];
+    char agentIp[16];
+    uint16_t agentPort;
+    bool useWifiTransport; // false = serial, true = wifi (UDP)
+};
+
+struct ConfigApplyResult {
+    bool changed = false;
+    bool requestGet = false;
+    bool wifiChanged = false;
+    bool transportChanged = false;
+};
+
+extern RobotConfig gConfig;
+
+// ==================== 2. 配置管理接口 ====================
+void configInit();
+void configReset();
+bool configLoad();
+bool configSave();
+
+// 解析并应用配置更新（支持 JSON 或 key=value 列表以及 save/reset/load/get 命令）
+bool configApply(const char *cmd, ConfigApplyResult *result = nullptr);
+
+// 序列化当前全部配置为紧凑 JSON 字符串（密码仅输出 has_pwd 标志），返回写入长度
+size_t configToJson(char *buf, size_t bufSize);
+
+#endif // CONFIG_H

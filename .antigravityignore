@@ -1,0 +1,41 @@
+# ROS 1 (catkin) & ROS 2 (colcon) 编译与日志目录（最大 Token 杀手）
+build/
+devel/
+install/
+log/
+logs/
+.colcon/
+.catkin_tools/
+
+# 嵌入式编译产物与固件镜像
+Debug/
+Release/
+*.elf
+*.hex
+*.bin
+*.o
+*.d
+*.a
+*.so
+*.map
+
+# 传感器数据包、点云与地图文件（绝对不能让 Agent 扫描）
+*.bag
+*.db3
+*.mcap
+*.pcd
+*.ply
+*.pgm
+*.yaml.bak
+
+# 庞大的第三方算法库与硬件 SDK（如 Eigen, PCL, OpenCV, STM32 HAL）
+third_party/
+3rdparty/
+Drivers/
+Middlewares/
+SDK/
+
+# IDE 与 clangd 缓存
+.vscode/
+.clangd/
+compile_commands.json
