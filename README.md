@@ -9,17 +9,23 @@ ESP32-S3 firmware integrating closed-loop PID mecanum wheel motor control, runti
 ```text
 Micro_ROS_ESP32S3/
 ├── platformio.ini          # PlatformIO config (esp32-s3-devkitc-1, ROS 2 Jazzy, custom dual transport)
-├── include/
+├── include/                # ESP32-S3 Firmware C++ Headers
 │   ├── config.h            # RobotConfig struct & runtime config / NVS API
 │   ├── wifi_manager.h      # Non-blocking Wi-Fi STA connection & status API
 │   ├── motor_control.h     # Motor struct, state externs & kinematics/PID API
 │   └── ros_comm.h          # micro-ROS lifecycle, dual transport & spin API
-└── src/
-    ├── main.cpp            # Entry point: initializes modules and runs motorUpdate() + rosSpin()
-    ├── config.cpp          # Defaults, clamping, quote-aware JSON/KV parser, NVS flash persistence
-    ├── wifi_manager.cpp    # Non-blocking Wi-Fi STA connect/reconnect & JSON status formatter
-    ├── motor_control.cpp   # Encoder ISRs, PID loop, mecanum kinematics, displacement tasks
-    └── ros_comm.cpp        # Custom Serial/Wi-Fi UDP transports, reconnect state machine, pubs/subs
+├── src/                    # ESP32-S3 Firmware C++ Sources (PlatformIO)
+│   ├── main.cpp            # Entry point: initializes modules and runs motorUpdate() + rosSpin()
+│   ├── config.cpp          # Defaults, clamping, quote-aware JSON/KV parser, NVS flash persistence
+│   ├── wifi_manager.cpp    # Non-blocking Wi-Fi STA connect/reconnect & JSON status formatter
+│   ├── motor_control.cpp   # Encoder ISRs, PID loop, mecanum kinematics, displacement tasks
+│   └── ros_comm.cpp        # Custom Serial/Wi-Fi UDP transports, reconnect state machine, pubs/subs
+└── web/                    # Browser-based Web Simulator & Telemetry Console (React + Vite)
+    ├── index.html          # Web simulator entry HTML
+    └── src/
+        ├── App.tsx         # Console layout & real-time simulation loop
+        ├── components/     # 2D Arena, Drive Pad, PID Chart, ROS 2 Topic & Config panels
+        └── sim/            # TypeScript simulation ports of config, motorControl & rosComm
 ```
 
 ### Runtime Flow
@@ -43,9 +49,9 @@ loop()
 > **Note:** When Serial transport is active, `Serial` (115200 baud) carries XRCE-DDS binary packets, so raw `Serial.print` debugging is omitted.
 >
 > **Anti-Lockout Recovery (if Wi-Fi or Agent IP/port is misconfigured):**
-> - **Automatic Serial Fallback:** While waiting for a micro-ROS agent in `wifi` mode, the firmware automatically probes both Wi-Fi UDP and USB Serial (`115200` baud). Simply plug in USB and run `ros2 run micro_ros_agent micro_ros_agent serial --dev /dev/ttyACM0 -b 115200` to connect immediately over Serial, inspect `/wifi_status` (`active_transport: "serial"`), fix `ssid`/`password`/`agent_ip` via `/wifi_set`, and send `"wifi"` on `/wifi_set` once connected.
+> - **Automatic Serial Fallback & Cold-Boot Wi-Fi Probing:** While waiting for a micro-ROS agent in `wifi` mode, the firmware probes USB Serial (`115200` baud) every 4th cycle (~2 s) until Wi-Fi connects, then immediately resets the probe cycle and prioritizes Wi-Fi UDP (7 consecutive UDP probes with 400 ms × 3 attempts to accommodate first-packet ARP resolution, followed by 1 Serial fallback probe every 8th cycle). Simply plug in USB and run `ros2 run micro_ros_agent micro_ros_agent serial --dev /dev/ttyACM0 -b 115200` to connect over Serial, inspect `/wifi_status` (`active_transport: "serial"`), fix `ssid`/`password`/`agent_ip` via `/wifi_set`, and send `"wifi"` on `/wifi_set` once connected (automatically persisted to NVS).
 > - **Hardware `BOOT` Button Reset:** Holding the `BOOT` button (`GPIO 0`) for 3 seconds resets all parameters to defaults (`serial` mode), saves to NVS, and disconnects Wi-Fi.
-> - **Plain-Text Serial Recovery:** When disconnected, sending `serial\n` or `reset\n` over USB Serial switches back to Serial mode or resets NVS defaults.
+> - **Plain-Text Serial Recovery:** When disconnected, sending `serial\n` or `reset\n` over USB Serial switches back to Serial mode (saved to NVS) or resets NVS defaults.
 
 ---
 
@@ -74,7 +80,7 @@ loop()
 | `/wheel_cmd` | `std_msgs/msg/Float32MultiArray` | Direct 4-wheel target RPMs: `[FL, FR, RL, RR]` (requires at least 4 floats). |
 | `/motor_cmd` | `std_msgs/msg/String` | Text commands via `parseCmd()`: single keys (`W`, `X`, `A`, `D`, `Q`, `E`, `Z`, `C`, `S`, `0`), CSV RPMs (`"60,60,60,60"`), or relative displacement JSON (`'{"x":0.5,"y":0.0,"vel":0.3}'`). |
 | `/config_set` | `std_msgs/msg/String` | Update any config parameter (including Wi-Fi & transport) via JSON or `key=value`, or send `"save"`, `"load"`, `"reset"`, `"get"`. |
-| `/wifi_set` | `std_msgs/msg/String` | Dedicated Wi-Fi & transport control: accepts JSON or `key=value` (`ssid`, `password`, `agent_ip`, `agent_port`, `transport`, `save`), or commands `"connect"`, `"disconnect"`, `"status"`, `"get"`, `"wifi"`, `"serial"`. |
+| `/wifi_set` | `std_msgs/msg/String` | Dedicated Wi-Fi & transport control: accepts JSON or `key=value` (`ssid`, `password`, `agent_ip`, `agent_port`, `transport`, `save`), or commands `"connect"`, `"disconnect"`, `"status"`, `"get"`, `"wifi"`, `"serial"`. Transport switches via `"wifi"`/`"serial"` or `transport`/`use_wifi` auto-save to NVS (unless `"save":false` is specified). |
 
 ### Published Topics (Telemetry, Config & Wi-Fi)
 
@@ -161,6 +167,7 @@ ros2 topic pub --once /wifi_set std_msgs/msg/String \
   '{data: "{\"ssid\":\"MyWiFi\",\"password\":\"MyPassword\",\"save\":true}"}'
 
 # Set agent IP/port, switch transport to Wi-Fi UDP, and save to NVS
+# (Note: sending "wifi"/"serial" or changing transport on /wifi_set also auto-saves transport to NVS)
 ros2 topic pub --once /wifi_set std_msgs/msg/String \
   '{data: "{\"agent_ip\":\"192.168.1.50\",\"agent_port\":8888,\"transport\":\"wifi\",\"save\":true}"}'
 

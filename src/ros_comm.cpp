@@ -86,6 +86,7 @@ size_t serialTransportRead(struct uxrCustomTransport *transport, uint8_t *buf, s
 
 bool wifiTransportOpen(struct uxrCustomTransport *transport) {
   AgentLocator *locator = static_cast<AgentLocator *>(transport->args);
+  udpClient.stop();
   return udpClient.begin(locator->port) != 0;
 }
 
@@ -405,7 +406,11 @@ void wifiSetCallback(const void *msgin) {
   }
   if (lower == "wifi" || lower == "serial") {
     bool nextWifi = (lower == "wifi");
+    bool changed = (gConfig.useWifiTransport != nextWifi);
     gConfig.useWifiTransport = nextWifi;
+    if (changed) {
+      configSave();
+    }
     if (nextWifi != activeWifiTransport) {
       pendingTransportSwitch = true;
     }
@@ -421,6 +426,10 @@ void wifiSetCallback(const void *msgin) {
   if (!res.transportChanged && gConfig.useWifiTransport != activeWifiTransport &&
       (strstr(wifiSetBuf, "transport") != nullptr || strstr(wifiSetBuf, "use_wifi") != nullptr)) {
     res.transportChanged = true;
+  }
+  // 通过 /wifi_set 修改传输方式时若未显式写 "save":false，也同步持久化到 NVS，防止断电重启后回退到串口模式
+  if (res.transportChanged && strstr(wifiSetBuf, "save") == nullptr) {
+    configSave();
   }
   handleConfigResult(res);
 }
@@ -570,6 +579,7 @@ void checkSerialTextRecovery(unsigned long now) {
   serialCmd.toLowerCase();
   if (serialCmd == "serial") {
     gConfig.useWifiTransport = false;
+    configSave();
     applyTransport(false);
     agentState = WAITING_AGENT;
     lastPingCheck = now;
@@ -613,18 +623,26 @@ bool probeAgentOnWaiting(unsigned long now) {
     return (rmw_uros_ping_agent(50, 1) == RMW_RET_OK);
   }
 
-  // Wi-Fi 传输模式下：Wi-Fi 已连网时连续优先探测 Wi-Fi UDP（避免残留串口进程抢占），
-  // 每 4 轮（约 2 秒）或 Wi-Fi 未连网时探测一次串口作为兜底回退
-  bool trySerial = !wifiIsConnected() || ((probeCycle++ % 4) == 3);
-
-  if (!trySerial) {
-    applyTransport(true);
-    return (rmw_uros_ping_agent(200, 2) == RMW_RET_OK);
+  // Wi-Fi 传输模式下：
+  // 1) Wi-Fi 已连网时连续优先探测 Wi-Fi UDP（每 8 轮探测 1 次串口兜底），并放宽超时以应对首包 ARP 解析
+  if (wifiIsConnected()) {
+    bool trySerial = ((probeCycle++ % 8) == 7);
+    if (!trySerial) {
+      applyTransport(true);
+      return (rmw_uros_ping_agent(400, 3) == RMW_RET_OK);
+    }
+    checkSerialTextRecovery(now);
+    applyTransport(false);
+    return (rmw_uros_ping_agent(50, 1) == RMW_RET_OK);
   }
 
+  // 2) Wi-Fi 尚未连网时仅每 4 轮探测 1 次串口兜底，避免未接 USB 串口时频繁阻塞或干扰传输层状态
   checkSerialTextRecovery(now);
-  applyTransport(false);
-  return (rmw_uros_ping_agent(50, 1) == RMW_RET_OK);
+  if ((probeCycle++ % 4) == 0) {
+    applyTransport(false);
+    return (rmw_uros_ping_agent(50, 1) == RMW_RET_OK);
+  }
+  return false;
 }
 
 } // namespace
@@ -635,6 +653,7 @@ void rosInit() {
   applyTransport(gConfig.useWifiTransport);
   delay(500);
   agentState = WAITING_AGENT;
+  probeCycle = 0;
   lastPingCheck = millis();
 }
 
@@ -644,11 +663,18 @@ void rosSpin() {
 
   checkBootRecoveryButton(now);
 
+  // Wi-Fi 刚连上时立即重置探测周期并触发 Wi-Fi UDP 首轮探测
+  if (wifiStateChanged && wifiIsConnected() && agentState == WAITING_AGENT && gConfig.useWifiTransport) {
+    probeCycle = 0;
+    lastPingCheck = now - PING_WAIT_INTERVAL_MS;
+  }
+
   // 仅当当前激活传输确实是 Wi-Fi 且 Wi-Fi 断线时，安全停机并等待恢复
   if (activeWifiTransport && !wifiIsConnected()) {
     if (agentState == AGENT_CONNECTED) {
       stopAll();
       destroyEntities();
+      probeCycle = 0;
       agentState = WAITING_AGENT;
     }
   }
@@ -691,7 +717,7 @@ void rosSpin() {
         applyTransport(gConfig.useWifiTransport);
         probeCycle = 0;
         agentState = WAITING_AGENT;
-        lastPingCheck = now;
+        lastPingCheck = now - PING_WAIT_INTERVAL_MS;
         break;
       }
 
@@ -714,7 +740,7 @@ void rosSpin() {
       }
       if (now - lastPingCheck >= PING_CONN_INTERVAL_MS) {
         lastPingCheck = now;
-        int pingTimeout = activeWifiTransport ? 200 : 50;
+        int pingTimeout = activeWifiTransport ? 300 : 50;
         uint8_t pingAttempts = activeWifiTransport ? 2 : 1;
         if (rmw_uros_ping_agent(pingTimeout, pingAttempts) == RMW_RET_OK) {
           pingFailCount = 0;

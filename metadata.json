@@ -1,0 +1,5 @@
+{
+  "name": "ESP32-S3 Mecanum Car Console",
+  "description": "Interactive web simulation and micro-ROS telemetry console for the ESP32-S3 closed-loop PID mecanum wheel controller.",
+  "requestFramePermissions": []
+}
