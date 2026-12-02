@@ -226,6 +226,11 @@ void parseCmd(String cmd) {
             moveOmni(0, 0, v * 0.8f);
             return;
         }
+        if (k == 'R') {
+            yawHoldActive = false;
+            moveOmni(0, 0, -v * 0.8f);
+            return;
+        }
         float vx = 0, vy = 0;
         bool validMove = true;
         if      (k == 'W') { vx = 0;  vy = v;  }

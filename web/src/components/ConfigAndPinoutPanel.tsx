@@ -227,21 +227,32 @@ export const ConfigAndPinoutPanel: React.FC<{
                     <span className="text-xs font-medium text-slate-800">
                       Mecanum Wheel Layout (Top View)
                     </span>
-                    <span className="text-[11px] font-mono text-slate-500">
-                      mecanum={gConfig.latSign > 0 ? 'o_top' : 'x_top'}
-                    </span>
+                    <button
+                      type="button"
+                      onClick={() => {
+                        const recLat = gConfig.topView === 'o_top' ? '-1' : '1';
+                        dispatchConfigApply(`lat_sign=${recLat},yaw_sign=1`);
+                        onConfigChange();
+                        setStatusMessage(
+                          `Applied ${gConfig.topView} recommended signs (lat_sign=${recLat}, yaw_sign=1)`
+                        );
+                      }}
+                      className="text-[11px] font-mono text-cyan-700 hover:text-cyan-800 underline underline-offset-2"
+                    >
+                      Apply Recommended Signs
+                    </button>
                   </div>
                   <div className="grid grid-cols-2 gap-2">
                     <button
                       type="button"
                       onClick={() => {
-                        applyField('mecanum', 'o_top');
+                        applyField('top_view', 'o_top');
                         setStatusMessage(
-                          'Switched to O-Top / X-Ground (Top: FL=/, FR=\\, RL=\\, RR=/)'
+                          'Top View set to O-Top / X-Ground (Top: FL=/, FR=\\, RL=\\, RR=/)'
                         );
                       }}
                       className={`px-2.5 py-1.5 rounded border text-left transition-colors ${
-                        gConfig.latSign > 0
+                        gConfig.topView === 'o_top'
                           ? 'bg-slate-900 border-slate-900 text-white'
                           : 'bg-white border-slate-200 text-slate-700 hover:bg-slate-100'
                       }`}
@@ -249,7 +260,7 @@ export const ConfigAndPinoutPanel: React.FC<{
                       <div className="text-xs font-semibold">O-Top / X-Ground</div>
                       <div
                         className={`text-[10px] font-mono ${
-                          gConfig.latSign > 0 ? 'text-slate-300' : 'text-slate-500'
+                          gConfig.topView === 'o_top' ? 'text-slate-300' : 'text-slate-500'
                         }`}
                       >
                         Top: FL=/ FR=\ RL=\ RR=/
@@ -258,13 +269,13 @@ export const ConfigAndPinoutPanel: React.FC<{
                     <button
                       type="button"
                       onClick={() => {
-                        applyField('mecanum', 'x_top');
+                        applyField('top_view', 'x_top');
                         setStatusMessage(
-                          'Switched to X-Top / O-Ground (Top: FL=\\, FR=/, RL=/, RR=\\)'
+                          'Top View set to X-Top / O-Ground (Top: FL=\\, FR=/, RL=/, RR=\\)'
                         );
                       }}
                       className={`px-2.5 py-1.5 rounded border text-left transition-colors ${
-                        gConfig.latSign < 0
+                        gConfig.topView === 'x_top'
                           ? 'bg-slate-900 border-slate-900 text-white'
                           : 'bg-white border-slate-200 text-slate-700 hover:bg-slate-100'
                       }`}
@@ -272,7 +283,7 @@ export const ConfigAndPinoutPanel: React.FC<{
                       <div className="text-xs font-semibold">X-Top / O-Ground</div>
                       <div
                         className={`text-[10px] font-mono ${
-                          gConfig.latSign < 0 ? 'text-slate-300' : 'text-slate-500'
+                          gConfig.topView === 'x_top' ? 'text-slate-300' : 'text-slate-500'
                         }`}
                       >
                         Top: FL=\ FR=/ RL=/ RR=\

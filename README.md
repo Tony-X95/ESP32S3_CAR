@@ -78,7 +78,7 @@ loop()
 | :--- | :--- | :--- |
 | `/cmd_vel` | `geometry_msgs/msg/Twist` | Standard ROS velocity control (`linear.x` forward m/s, `linear.y` left m/s, `angular.z` CCW rad/s). All zeros calls `stopAll()`. |
 | `/wheel_cmd` | `std_msgs/msg/Float32MultiArray` | Direct 4-wheel target RPMs: `[FL, FR, RL, RR]` (requires at least 4 floats). |
-| `/motor_cmd` | `std_msgs/msg/String` | Text commands via `parseCmd()`: single keys (`W`, `X`, `A`, `D`, `Q`, `E`, `Z`, `C`, `S`, `0`), CSV RPMs (`"60,60,60,60"`), or relative displacement JSON (`'{"x":0.5,"y":0.0,"vel":0.3}'`). |
+| `/motor_cmd` | `std_msgs/msg/String` | Text commands via `parseCmd()`: single keys (`W`, `X`, `A`, `D`, `Q`, `E`, `Z`, `C`, `S`, `R`, `0`), CSV RPMs (`"60,60,60,60"`), or relative displacement JSON (`'{"x":0.5,"y":0.0,"vel":0.3}'`). |
 | `/config_set` | `std_msgs/msg/String` | Update any config parameter (including Wi-Fi & transport) via JSON or `key=value`, or send `"save"`, `"load"`, `"reset"`, `"get"`. |
 | `/wifi_set` | `std_msgs/msg/String` | Dedicated Wi-Fi & transport control: accepts JSON or `key=value` (`ssid`, `password`, `agent_ip`, `agent_port`, `transport`, `save`), or commands `"connect"`, `"disconnect"`, `"status"`, `"get"`, `"wifi"`, `"serial"`. Transport switches via `"wifi"`/`"serial"` or `transport`/`use_wifi` auto-save to NVS (unless `"save":false` is specified). |
 
@@ -107,10 +107,11 @@ All parameters can be read on `/config_info` and modified live via `/config_set`
 | `wheel_d` | `wheel_diameter` | `0.080` | `0.01 .. 1.0` | Wheel diameter in meters (recomputes `wheelCircum`) |
 | `lat_scale` | `lateral_scale` | `1.05` | `0.1 .. 5.0` | Lateral odometry/displacement slip compensation |
 | `radius` | `robot_radius` | `0.18` | `0.01 .. 2.0` | Effective turning radius $L_x + L_y$ (m) for `angular.z` |
-| `lat_sign` | `lateral_sign` | `1` | `-1` / `1` | Lateral kinematics sign (`1`: Top-O / Ground-X `FL=/ FR=\ RL=\ RR=/`; `-1`: Top-X / Ground-O `FL=\ FR=/ RL=/ RR=\`) |
-| `yaw_sign` | `turn_sign` | `1` | `-1` / `1` | Angular rotation torque direction (`1` for Top-O / Ground-X; `-1` for Top-X / Ground-O when $L_y > L_x$) |
+| `lat_sign` | `lateral_sign` | `-1` | `-1` / `1` | Lateral kinematics sign (`-1`: Top-O / Ground-X `FL=/ FR=\ RL=\ RR=/`; `1`: Top-X / Ground-O `FL=\ FR=/ RL=/ RR=\`) |
+| `yaw_sign` | `turn_sign` | `1` | `-1` / `1` | Angular rotation torque direction (`1`: standard `S`=CCW / `R`=CW; `-1`: inverted) |
 | `yaw_kp` | `heading_kp` | `0.0` | `0.0 .. 20.0` | Closed-loop encoder heading-hold gain during translation & displacement moves (`0` = off; enable e.g. `1.5` after verifying all 4 encoders) |
-| `mecanum` | `wheel_layout` | `"o_top"` | `"o_top"` / `"x_top"` | Preset alias (`"o_top"`/`"x_ground"` sets `lat_sign=1, yaw_sign=1`; `"x_top"`/`"o_ground"` sets `lat_sign=-1, yaw_sign=-1`) |
+| `top_view` | — | `"o_top"` | `"o_top"` / `"x_top"` | Top-view wheel layout display (`"o_top"` vs `"x_top"`), decoupled from `lat_sign` and `yaw_sign` |
+| `mecanum` | `wheel_layout` | `"o_top"` | `"o_top"` / `"x_top"` | Standalone preset alias (`"o_top"`/`"x_ground"` sets `top_view=o_top, lat_sign=-1`; `"x_top"`/`"o_ground"` sets `top_view=x_top, lat_sign=1`; leaves `yaw_sign` independent) |
 | `inv_fl`..`inv_rr` | `fl_inv`..`rr_inv` | `0,1,1,1` | `0` / `1` | Per-wheel motor + encoder polarity inversion (runtime tunable, saved to NVS) |
 | `enc_fl`..`enc_rr` | `fl_enc_inv`..`rr_enc_inv` | `0,0,0,0` | `0` / `1` | Per-wheel encoder-only direction flip relative to motor drive |
 | `kp` / `ki` / `kd` | — | `1.2` / `1.8` / `0.05` | `0 .. 100` | PID gains |

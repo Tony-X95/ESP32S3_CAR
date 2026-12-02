@@ -11,6 +11,7 @@ import {
   Keyboard,
   Navigation,
   RotateCcw,
+  RotateCw,
   Square,
 } from 'lucide-react';
 import { gConfig } from '../sim/config';
@@ -55,6 +56,19 @@ export const DriveControlPanel: React.FC<DriveControlPanelProps> = ({
   useEffect(() => {
     if (!keyboardCapture) return;
 
+    const triggerCw = () => {
+      setActiveKey('R');
+      if (mode === 'simulation') {
+        dispatchMotorCmd('R');
+      } else {
+        const cwRadPerSec =
+          (gConfig.keyRpm * 0.8 * gConfig.wheelCircum) /
+          60 /
+          Math.max(0.01, gConfig.robotRadius);
+        dispatchTwist(0, 0, -cwRadPerSec);
+      }
+    };
+
     const handleKeyDown = (e: KeyboardEvent) => {
       if (
         e.target instanceof HTMLInputElement ||
@@ -63,6 +77,11 @@ export const DriveControlPanel: React.FC<DriveControlPanelProps> = ({
         return;
       }
       const key = e.key === ' ' ? '0' : e.key.toUpperCase();
+      if (key === 'R') {
+        e.preventDefault();
+        triggerCw();
+        return;
+      }
       if ('WXADQEZCS0'.includes(key) && key.length === 1) {
         e.preventDefault();
         setActiveKey(key);
@@ -72,7 +91,7 @@ export const DriveControlPanel: React.FC<DriveControlPanelProps> = ({
 
     const handleKeyUp = (e: KeyboardEvent) => {
       const key = e.key.toUpperCase();
-      if ('WXADQEZCS'.includes(key) && key.length === 1) {
+      if ('WXADQEZCSR'.includes(key) && key.length === 1) {
         setActiveKey(null);
         dispatchStopAll();
       }
@@ -84,11 +103,24 @@ export const DriveControlPanel: React.FC<DriveControlPanelProps> = ({
       window.removeEventListener('keydown', handleKeyDown);
       window.removeEventListener('keyup', handleKeyUp);
     };
-  }, [keyboardCapture]);
+  }, [keyboardCapture, mode]);
 
   const triggerKeyCmd = (cmd: string) => {
     setActiveKey(cmd);
     dispatchMotorCmd(cmd);
+  };
+
+  const triggerSpinCW = () => {
+    setActiveKey('R');
+    if (mode === 'simulation') {
+      dispatchMotorCmd('R');
+    } else {
+      const cwRadPerSec =
+        (gConfig.keyRpm * 0.8 * gConfig.wheelCircum) /
+        60 /
+        Math.max(0.01, gConfig.robotRadius);
+      dispatchTwist(0, 0, -cwRadPerSec);
+    }
   };
 
   const applyTwist = (lx: number, ly: number, az: number) => {
@@ -218,14 +250,25 @@ export const DriveControlPanel: React.FC<DriveControlPanelProps> = ({
           </button>
           <button
             type="button"
-            onClick={() => {
+            onMouseDown={triggerSpinCW}
+            onMouseUp={() => {
               setActiveKey(null);
               dispatchStopAll();
             }}
-            className="inline-flex items-center justify-center gap-1.5 py-2 px-3 rounded border border-slate-200 bg-white text-slate-700 hover:bg-slate-50 text-xs font-medium transition-colors"
+            onMouseLeave={() => {
+              if (activeKey === 'R') {
+                setActiveKey(null);
+                dispatchStopAll();
+              }
+            }}
+            className={`inline-flex items-center justify-center gap-1.5 py-2 px-3 rounded border text-xs font-medium transition-colors ${
+              activeKey === 'R'
+                ? 'bg-cyan-600 border-cyan-600 text-white'
+                : 'bg-slate-50 border-slate-200 text-slate-700 hover:bg-slate-100'
+            }`}
           >
-            <Square className="w-3.5 h-3.5 text-rose-600" />
-            <span>Latch Hold Off</span>
+            <RotateCw className="w-3.5 h-3.5" />
+            <span>Spin CW (R)</span>
           </button>
         </div>
 

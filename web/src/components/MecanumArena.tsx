@@ -217,9 +217,9 @@ export const MecanumArena: React.FC<MecanumArenaProps> = ({ onPoseReset }) => {
 
           // 4 Mecanum wheels: FL (-x, -y), FR (+x, -y), RL (-x, +y), RR (+x, +y)
           // Canvas y negative = forward
-          // latSign < 0 (O-ground / X-top): FL=\ (+1), FR=/ (-1), RL=/ (-1), RR=\ (+1)
-          // latSign > 0 (X-ground / O-top): FL=/ (-1), FR=\ (+1), RL=\ (+1), RR=/ (-1)
-          const rSign = gConfig.latSign < 0 ? 1 : -1;
+          // o_top (X-ground): FL=/ (-1), FR=\ (+1), RL=\ (+1), RR=/ (-1)
+          // x_top (O-ground): FL=\ (+1), FR=/ (-1), RL=/ (-1), RR=\ (+1)
+          const rSign = gConfig.topView === 'x_top' ? 1 : -1;
           const wheelLayout: Array<{
             idx: number;
             cx: number;
@@ -405,7 +405,11 @@ export const MecanumArena: React.FC<MecanumArenaProps> = ({ onPoseReset }) => {
             <span>
               Heading:{' '}
               <strong className="text-slate-900">
-                {((activePose.theta * 180) / Math.PI).toFixed(1)}°
+                {(() => {
+                  const deg = (((activePose.theta * 180) / Math.PI) % 360 + 360) % 360;
+                  const normalized = deg >= 359.95 || deg < 0.05 ? 0 : deg;
+                  return `${normalized.toFixed(1)}°`;
+                })()}
               </strong>
             </span>
           </div>
@@ -413,7 +417,7 @@ export const MecanumArena: React.FC<MecanumArenaProps> = ({ onPoseReset }) => {
             <span>
               Wheel:{' '}
               <strong className="text-slate-700">
-                {gConfig.latSign > 0 ? 'O-Top / X-Ground' : 'X-Top / O-Ground'}
+                {gConfig.topView === 'o_top' ? 'O-Top / X-Ground' : 'X-Top / O-Ground'}
               </strong>{' '}
               (lat={gConfig.latSign > 0 ? '+1' : '-1'}, yaw={gConfig.yawSign > 0 ? '+1' : '-1'})
             </span>

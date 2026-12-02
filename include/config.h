@@ -19,7 +19,8 @@ struct RobotConfig {
     float wheelCircum; // 派生值: PI * wheelDiameter
     float lateralScale;
     float robotRadius;
-    int latSign;       // +1: 俯视O型(触地X型), -1: 俯视X型(触地O型)
+    int wheelLayout;   // 0: o_top (FL=/ FR=\ RL=\ RR=/), 1: x_top (FL=\ FR=/ RL=/ RR=\)
+    int latSign;       // -1: 俯视O型(触地X型), +1: 俯视X型(触地O型)
     int yawSign;       // +1 或 -1: 转向力矩方向
     float yawKp;       // 平移/位移任务的航向保持闭环增益 (0=关闭，确认四轮编码器正常后再开启)
 

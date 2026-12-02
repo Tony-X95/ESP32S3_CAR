@@ -400,6 +400,11 @@ export function parseCmd(cmdRaw: string): boolean {
       moveOmni(0, 0, v * 0.8);
       return true;
     }
+    if (k === 'R') {
+      yawHoldActive = false;
+      moveOmni(0, 0, -v * 0.8);
+      return true;
+    }
     let vx = 0;
     let vy = 0;
     if (k === 'W') { vx = 0; vy = v; }

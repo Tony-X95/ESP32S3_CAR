@@ -11,7 +11,8 @@ export interface RobotConfig {
   wheelCircum: number; // Derived: Math.PI * wheelDiameter
   lateralScale: number;
   robotRadius: number;
-  latSign: number; // +1: O-top (X-ground), -1: X-top (O-ground)
+  topView: 'o_top' | 'x_top'; // Independent top-view wheel roller layout diagram
+  latSign: number; // -1: O-top (X-ground), +1: X-top (O-ground)
   yawSign: number; // +1 or -1: turning torque sign
   yawKp: number; // Heading-hold closed-loop gain (0 = off)
 
@@ -217,7 +218,7 @@ export const CONFIG_FIELDS: Array<
     minVal: -1,
     maxVal: 1,
     step: 2,
-    description: '-1 for O-ground (X-top), +1 for X-ground (O-top)',
+    description: '-1 for O-top (X-ground), +1 for X-top (O-ground)',
   },
   {
     name: 'yaw_sign',
@@ -230,7 +231,7 @@ export const CONFIG_FIELDS: Array<
     minVal: -1,
     maxVal: 1,
     step: 2,
-    description: 'Turning torque direction (-1 typical for O-ground when Ly > Lx)',
+    description: 'Turning torque direction (+1 standard CCW/CW, -1 inverted)',
   },
   {
     name: 'yaw_kp',
@@ -495,7 +496,8 @@ export function createDefaultConfig(): RobotConfig {
     wheelCircum: Math.PI * 0.08,
     lateralScale: 1.05,
     robotRadius: 0.18,
-    latSign: 1,
+    topView: 'o_top',
+    latSign: -1,
     yawSign: 1,
     yawKp: 0.0,
 
@@ -533,6 +535,7 @@ export function syncDerived(cfg: RobotConfig): RobotConfig {
   if (cfg.keyRpm > cfg.maxRpm) {
     cfg.keyRpm = cfg.maxRpm;
   }
+  cfg.topView = cfg.topView === 'x_top' ? 'x_top' : 'o_top';
   cfg.latSign = cfg.latSign < 0 ? -1 : 1;
   cfg.yawSign = cfg.yawSign < 0 ? -1 : 1;
   cfg.invFl = cfg.invFl ? 1 : 0;
@@ -576,6 +579,9 @@ export function configLoad(): boolean {
     }
     if (typeof parsed.agentPort === 'number' && Number.isFinite(parsed.agentPort)) {
       gConfig.agentPort = Math.round(constrain(parsed.agentPort, 1, 65535));
+    }
+    if (parsed.topView === 'x_top' || parsed.topView === 'o_top') {
+      gConfig.topView = parsed.topView;
     }
     if (typeof parsed.useWifiTransport === 'boolean') {
       gConfig.useWifiTransport = parsed.useWifiTransport;
@@ -846,16 +852,33 @@ export function configApply(cmd: string): {
         gConfig.useWifiTransport = next;
         localRes.changed = true;
       }
-    } else if (keyLower === 'mecanum' || keyLower === 'wheel_layout') {
+    } else if (keyLower === 'top_view') {
       const vLower = val.trim().toLowerCase();
       if (vLower === 'o_ground' || vLower === 'x_top' || vLower === 'o' || vLower === '1') {
-        gConfig.latSign = -1;
-        gConfig.yawSign = -1;
+        gConfig.topView = 'x_top';
         localRes.changed = true;
       } else if (vLower === 'x_ground' || vLower === 'o_top' || vLower === 'x' || vLower === '0') {
-        gConfig.latSign = 1;
-        gConfig.yawSign = 1;
+        gConfig.topView = 'o_top';
         localRes.changed = true;
+      }
+    } else if (keyLower === 'mecanum' || keyLower === 'wheel_layout') {
+      const vLower = val.trim().toLowerCase();
+      const sLower = s.toLowerCase();
+      const hasExplicitSign =
+        sLower.includes('lat_sign') ||
+        sLower.includes('lateral_sign') ||
+        sLower.includes('yaw_sign') ||
+        sLower.includes('turn_sign');
+      if (!hasExplicitSign) {
+        if (vLower === 'o_ground' || vLower === 'x_top' || vLower === 'o' || vLower === '1') {
+          gConfig.topView = 'x_top';
+          gConfig.latSign = 1;
+          localRes.changed = true;
+        } else if (vLower === 'x_ground' || vLower === 'o_top' || vLower === 'x' || vLower === '0') {
+          gConfig.topView = 'o_top';
+          gConfig.latSign = -1;
+          localRes.changed = true;
+        }
       }
     } else if (applyNumericField(keyLower, val)) {
       localRes.changed = true;
@@ -887,7 +910,8 @@ export function configToJson(): string {
     lat_sign: gConfig.latSign,
     yaw_sign: gConfig.yawSign,
     yaw_kp: Number(gConfig.yawKp.toFixed(2)),
-    mecanum: gConfig.latSign < 0 ? 'x_top' : 'o_top',
+    top_view: gConfig.topView,
+    mecanum: gConfig.topView,
     inv_fl: gConfig.invFl,
     inv_fr: gConfig.invFr,
     inv_rl: gConfig.invRl,

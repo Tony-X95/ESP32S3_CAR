@@ -65,6 +65,7 @@ void syncDerived() {
     if (gConfig.keyRpm > gConfig.maxRpm) {
         gConfig.keyRpm = gConfig.maxRpm;
     }
+    gConfig.wheelLayout = (gConfig.wheelLayout != 0) ? 1 : 0;
     gConfig.latSign = (gConfig.latSign < 0) ? -1 : 1;
     gConfig.yawSign = (gConfig.yawSign < 0) ? -1 : 1;
     gConfig.invFl = gConfig.invFl ? 1 : 0;
@@ -87,8 +88,9 @@ void setDefaults() {
     gConfig.wheelDiameter = 0.080f;
     gConfig.lateralScale = 1.05f;
     gConfig.robotRadius = 0.18f;
-    // 默认按“俯视O型 / 触地X型”麦轮装配（俯视: FL=/, FR=\, RL=\, RR=/）
-    gConfig.latSign = 1;
+    // 默认按“俯视O型 / 触地X型”麦轮装配（俯视: FL=/, FR=\, RL=\, RR=/ -> latSign=-1, yawSign=1）
+    gConfig.wheelLayout = 0;
+    gConfig.latSign = -1;
     gConfig.yawSign = 1;
     gConfig.yawKp = 0.0f;
 
@@ -284,6 +286,10 @@ bool configLoad() {
         gConfig.useWifiTransport = prefs.getBool("use_wifi", gConfig.useWifiTransport);
     }
 
+    if (prefs.isKey("top_view")) {
+        gConfig.wheelLayout = prefs.getInt("top_view", gConfig.wheelLayout) ? 1 : 0;
+    }
+
     prefs.end();
     syncDerived();
     return true;
@@ -310,6 +316,7 @@ bool configSave() {
     prefs.putString("pwd", gConfig.wifiPassword);
     prefs.putString("agent_ip", gConfig.agentIp);
     prefs.putUInt("agent_port", gConfig.agentPort);
+    prefs.putInt("top_view", gConfig.wheelLayout);
     prefs.putBool("use_wifi", gConfig.useWifiTransport);
 
     prefs.end();
@@ -476,17 +483,34 @@ bool configApply(const char *cmd, ConfigApplyResult *result) {
                 gConfig.useWifiTransport = next;
                 localRes.changed = true;
             }
-        } else if (keyLower == "mecanum" || keyLower == "wheel_layout") {
+        } else if (keyLower == "top_view") {
             String vLower = val;
             vLower.trim();
             vLower.toLowerCase();
             if (vLower == "o_ground" || vLower == "x_top" || vLower == "o" || vLower == "1") {
-                gConfig.latSign = -1;
-                gConfig.yawSign = -1;
+                gConfig.wheelLayout = 1;
                 localRes.changed = true;
             } else if (vLower == "x_ground" || vLower == "o_top" || vLower == "x" || vLower == "0") {
-                gConfig.latSign = 1;
-                gConfig.yawSign = 1;
+                gConfig.wheelLayout = 0;
+                localRes.changed = true;
+            }
+        } else if (keyLower == "mecanum" || keyLower == "wheel_layout") {
+            String vLower = val;
+            vLower.trim();
+            vLower.toLowerCase();
+            bool hasExplicitSign = (s.indexOf("lat_sign") != -1 || s.indexOf("lateral_sign") != -1 ||
+                                    s.indexOf("yaw_sign") != -1 || s.indexOf("turn_sign") != -1);
+            if (vLower == "o_ground" || vLower == "x_top" || vLower == "o" || vLower == "1") {
+                gConfig.wheelLayout = 1;
+                if (!hasExplicitSign) {
+                    gConfig.latSign = 1;
+                }
+                localRes.changed = true;
+            } else if (vLower == "x_ground" || vLower == "o_top" || vLower == "x" || vLower == "0") {
+                gConfig.wheelLayout = 0;
+                if (!hasExplicitSign) {
+                    gConfig.latSign = -1;
+                }
                 localRes.changed = true;
             }
         } else if (applyNumericField(keyLower, val)) {
@@ -535,7 +559,7 @@ size_t configToJson(char *buf, size_t bufSize) {
         gConfig.latSign,
         gConfig.yawSign,
         gConfig.yawKp,
-        (gConfig.latSign < 0) ? "x_top" : "o_top",
+        (gConfig.wheelLayout != 0) ? "x_top" : "o_top",
         gConfig.invFl,
         gConfig.invFr,
         gConfig.invRl,
