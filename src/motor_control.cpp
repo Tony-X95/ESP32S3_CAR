@@ -36,6 +36,10 @@ void Motor::drive(int val) {
         digitalWrite(in1, LOW);
         digitalWrite(in2, HIGH);
         ledcWrite(pwm, constrain(-d + gConfig.pwmDeadzone, 0, 255));
+    } else {
+        digitalWrite(in1, LOW);
+        digitalWrite(in2, LOW);
+        ledcWrite(pwm, 0);
     }
 }
 
@@ -85,7 +89,24 @@ bool taskActive = false;
 float tX = 0, tY = 0, tVel = 0;
 float sFL = 0, sFR = 0, sRL = 0, sRR = 0;
 
+static bool yawHoldActive = false;
+static float holdVx = 0, holdVy = 0;
+static float holdFL = 0, holdFR = 0, holdRL = 0, holdRR = 0;
+
 static unsigned long tPid = 0;
+
+static float computeYawCorrection(float refFL, float refFR, float refRL, float refRR, float maxCorrRpm) {
+    if (gConfig.yawKp <= 0.0f || gConfig.wheelCircum <= 0.001f) {
+        return 0.0f;
+    }
+    float d1 = mFL.dist() - refFL;
+    float d2 = mFR.dist() - refFR;
+    float d3 = mRL.dist() - refRL;
+    float d4 = mRR.dist() - refRR;
+    float errYawDist = (float)gConfig.yawSign * (-d1 + d2 - d3 + d4) / 4.0f;
+    float errYawRpm = (errYawDist / gConfig.wheelCircum) * 60.0f;
+    return constrain(-gConfig.yawKp * errYawRpm, -maxCorrRpm, maxCorrRpm);
+}
 
 void setWheels(float fl, float fr, float rl, float rr) {
     float m = max(max(abs(fl), abs(fr)), max(abs(rl), abs(rr)));
@@ -99,11 +120,14 @@ void setWheels(float fl, float fr, float rl, float rr) {
 
 void stopAll() {
     taskActive = false;
+    yawHoldActive = false;
     setWheels(0, 0, 0, 0);
 }
 
 void moveOmni(float vx, float vy, float vw) {
-    setWheels(vy + vx - vw, vy - vx + vw, vy - vx - vw, vy + vx + vw);
+    float lx = vx * (float)gConfig.latSign;
+    float lw = vw * (float)gConfig.yawSign;
+    setWheels(vy + lx - lw, vy - lx + lw, vy - lx - lw, vy + lx + lw);
 }
 
 void moveTwist(float linearX, float linearY, float angularZ) {
@@ -118,7 +142,22 @@ void moveTwist(float linearX, float linearY, float angularZ) {
     float vy = linearX * msToRpm;
     float vx = -linearY * msToRpm;
     float vw = (angularZ * gConfig.robotRadius) * msToRpm;
-    moveOmni(vx, vy, vw);
+
+    if (abs(angularZ) < 1e-4f && gConfig.yawKp > 0.0f) {
+        if (!yawHoldActive) {
+            holdFL = mFL.dist(); holdFR = mFR.dist();
+            holdRL = mRL.dist(); holdRR = mRR.dist();
+            yawHoldActive = true;
+        }
+        holdVx = vx;
+        holdVy = vy;
+        float spdRef = max(abs(vx), abs(vy));
+        float vwCorr = computeYawCorrection(holdFL, holdFR, holdRL, holdRR, max(15.0f, spdRef * 0.4f));
+        moveOmni(vx, vy, vwCorr);
+    } else {
+        yawHoldActive = false;
+        moveOmni(vx, vy, vw);
+    }
 }
 
 static float extractJsonNum(const String &src, const String &key, float defVal) {
@@ -137,6 +176,7 @@ void startMove(float dx, float dy, float vIn) {
     tX = dx; tY = dy;
     sFL = mFL.dist(); sFR = mFR.dist();
     sRL = mRL.dist(); sRR = mRR.dist();
+    yawHoldActive = false;
     taskActive = true;
     moveOmni((dx / dist) * tVel, (dy / dist) * tVel, 0);
 }
@@ -146,7 +186,7 @@ void updateMove() {
     float d1 = mFL.dist() - sFL, d2 = mFR.dist() - sFR;
     float d3 = mRL.dist() - sRL, d4 = mRR.dist() - sRR;
     float curY = (d1 + d2 + d3 + d4) / 4.0f;
-    float curX = ((d1 - d2 - d3 + d4) / 4.0f) / gConfig.lateralScale;
+    float curX = (float)gConfig.latSign * ((d1 - d2 - d3 + d4) / 4.0f) / gConfig.lateralScale;
 
     float rx = tX - curX, ry = tY - curY;
     float rem = sqrt(rx * rx + ry * ry);
@@ -156,7 +196,8 @@ void updateMove() {
         return;
     }
     float spd = tVel * ((rem < 0.15f) ? constrain(rem / 0.15f, 0.35f, 1.0f) : 1.0f);
-    moveOmni((rx / rem) * spd, (ry / rem) * spd, 0);
+    float vwCorr = computeYawCorrection(sFL, sFR, sRL, sRR, spd * 0.4f);
+    moveOmni((rx / rem) * spd, (ry / rem) * spd, vwCorr);
 }
 
 // ==================== 4. 指令解析 ====================
@@ -176,16 +217,43 @@ void parseCmd(String cmd) {
         taskActive = false;
         char k = toupper(cmd.charAt(0));
         float v = gConfig.keyRpm, d = v * 0.7071f;
-        if            (k == 'W') moveOmni(0, v, 0);
-        else if (k == 'X') moveOmni(0, -v, 0);
-        else if (k == 'A') moveOmni(-v, 0, 0);
-        else if (k == 'D') moveOmni(v, 0, 0);
-        else if (k == 'Q') moveOmni(-d, d, 0);
-        else if (k == 'E') moveOmni(d, d, 0);
-        else if (k == 'Z') moveOmni(-d, -d, 0);
-        else if (k == 'C') moveOmni(d, -d, 0);
-        else if (k == 'S') moveOmni(0, 0, v * 0.8f);
-        else if (k == '0') stopAll();
+        if (k == '0') {
+            stopAll();
+            return;
+        }
+        if (k == 'S') {
+            yawHoldActive = false;
+            moveOmni(0, 0, v * 0.8f);
+            return;
+        }
+        float vx = 0, vy = 0;
+        bool validMove = true;
+        if      (k == 'W') { vx = 0;  vy = v;  }
+        else if (k == 'X') { vx = 0;  vy = -v; }
+        else if (k == 'A') { vx = -v; vy = 0;  }
+        else if (k == 'D') { vx = v;  vy = 0;  }
+        else if (k == 'Q') { vx = -d; vy = d;  }
+        else if (k == 'E') { vx = d;  vy = d;  }
+        else if (k == 'Z') { vx = -d; vy = -d; }
+        else if (k == 'C') { vx = d;  vy = -d; }
+        else               { validMove = false; }
+
+        if (validMove) {
+            if (gConfig.yawKp > 0.0f) {
+                if (!yawHoldActive) {
+                    holdFL = mFL.dist(); holdFR = mFR.dist();
+                    holdRL = mRL.dist(); holdRR = mRR.dist();
+                    yawHoldActive = true;
+                }
+                holdVx = vx;
+                holdVy = vy;
+                float vwCorr = computeYawCorrection(holdFL, holdFR, holdRL, holdRR, max(15.0f, v * 0.4f));
+                moveOmni(vx, vy, vwCorr);
+            } else {
+                yawHoldActive = false;
+                moveOmni(vx, vy, 0);
+            }
+        }
         return;
     }
 
@@ -194,6 +262,7 @@ void parseCmd(String cmd) {
     int c3 = cmd.indexOf(',', c2 + 1);
     if (c1 != -1 && c2 != -1 && c3 != -1) {
         taskActive = false;
+        yawHoldActive = false;
         setWheels(
             cmd.substring(0, c1).toFloat(),
             cmd.substring(c1 + 1, c2).toFloat(),
@@ -218,7 +287,13 @@ void motorUpdate() {
     if (now - tPid >= gConfig.pidIntervalMs) {
         float dt = (now - tPid) / 1000.0f;
         tPid = now;
-        if (taskActive) updateMove();
+        if (taskActive) {
+            updateMove();
+        } else if (yawHoldActive) {
+            float spdRef = max(abs(holdVx), abs(holdVy));
+            float vwCorr = computeYawCorrection(holdFL, holdFR, holdRL, holdRR, max(15.0f, spdRef * 0.4f));
+            moveOmni(holdVx, holdVy, vwCorr);
+        }
         mFL.update(dt); mFR.update(dt); mRL.update(dt); mRR.update(dt);
     }
 }

@@ -15,23 +15,23 @@ import {
 } from 'lucide-react';
 import { gConfig } from '../sim/config';
 import {
-  mFL,
-  mFR,
-  mRL,
-  mRR,
-  moveTwist,
-  parseCmd,
-  setWheels,
-  startMove,
-  stopAll,
-  taskState,
-} from '../sim/motorControl';
+  dispatchDisplacementMove,
+  dispatchMotorCmd,
+  dispatchStopAll,
+  dispatchTwist,
+  dispatchWheelCmd,
+  getActiveMotors,
+  getActiveTaskView,
+  type RuntimeMode,
+} from '../sim/runtime';
 
 interface DriveControlPanelProps {
+  mode: RuntimeMode;
   agentConnected: boolean;
 }
 
 export const DriveControlPanel: React.FC<DriveControlPanelProps> = ({
+  mode,
   agentConnected,
 }) => {
   const [keyboardCapture, setKeyboardCapture] = useState(false);
@@ -66,7 +66,7 @@ export const DriveControlPanel: React.FC<DriveControlPanelProps> = ({
       if ('WXADQEZCS0'.includes(key) && key.length === 1) {
         e.preventDefault();
         setActiveKey(key);
-        parseCmd(key);
+        dispatchMotorCmd(key);
       }
     };
 
@@ -74,7 +74,7 @@ export const DriveControlPanel: React.FC<DriveControlPanelProps> = ({
       const key = e.key.toUpperCase();
       if ('WXADQEZCS'.includes(key) && key.length === 1) {
         setActiveKey(null);
-        stopAll();
+        dispatchStopAll();
       }
     };
 
@@ -88,22 +88,25 @@ export const DriveControlPanel: React.FC<DriveControlPanelProps> = ({
 
   const triggerKeyCmd = (cmd: string) => {
     setActiveKey(cmd);
-    parseCmd(cmd);
+    dispatchMotorCmd(cmd);
   };
 
   const applyTwist = (lx: number, ly: number, az: number) => {
     setLinearX(lx);
     setLinearY(ly);
     setAngularZ(az);
-    moveTwist(lx, ly, az);
+    dispatchTwist(lx, ly, az);
   };
 
   const zeroTwist = () => {
     setLinearX(0);
     setLinearY(0);
     setAngularZ(0);
-    stopAll();
+    dispatchStopAll();
   };
+
+  const activeTask = getActiveTaskView();
+  const activeMotors = getActiveMotors();
 
   const padButtons: Array<{
     key: string;
@@ -160,19 +163,19 @@ export const DriveControlPanel: React.FC<DriveControlPanelProps> = ({
                 onMouseUp={() => {
                   if (!isStop) {
                     setActiveKey(null);
-                    stopAll();
+                    dispatchStopAll();
                   }
                 }}
                 onMouseLeave={() => {
                   if (activeKey === btn.key && !isStop) {
                     setActiveKey(null);
-                    stopAll();
+                    dispatchStopAll();
                   }
                 }}
                 onClick={() => {
                   if (isStop) {
                     setActiveKey(null);
-                    stopAll();
+                    dispatchStopAll();
                   }
                 }}
                 className={`flex flex-col items-center justify-center py-2.5 px-2 rounded border text-xs font-medium transition-colors select-none ${
@@ -196,12 +199,12 @@ export const DriveControlPanel: React.FC<DriveControlPanelProps> = ({
             onMouseDown={() => triggerKeyCmd('S')}
             onMouseUp={() => {
               setActiveKey(null);
-              stopAll();
+              dispatchStopAll();
             }}
             onMouseLeave={() => {
               if (activeKey === 'S') {
                 setActiveKey(null);
-                stopAll();
+                dispatchStopAll();
               }
             }}
             className={`inline-flex items-center justify-center gap-1.5 py-2 px-3 rounded border text-xs font-medium transition-colors ${
@@ -217,7 +220,7 @@ export const DriveControlPanel: React.FC<DriveControlPanelProps> = ({
             type="button"
             onClick={() => {
               setActiveKey(null);
-              stopAll();
+              dispatchStopAll();
             }}
             className="inline-flex items-center justify-center gap-1.5 py-2 px-3 rounded border border-slate-200 bg-white text-slate-700 hover:bg-slate-50 text-xs font-medium transition-colors"
           >
@@ -228,7 +231,9 @@ export const DriveControlPanel: React.FC<DriveControlPanelProps> = ({
 
         {!agentConnected && (
           <p className="mt-2 text-[11px] text-amber-700 bg-amber-50 border border-amber-200 rounded px-2.5 py-1.5">
-            Agent disconnected — local hardware override active; ROS 2 topic injection paused until agent reconnects.
+            {mode === 'simulation'
+              ? 'Agent disconnected — local simulation override active; ROS 2 topic injection paused until agent reconnects.'
+              : 'Hardware agent disconnected — connect ROSBridge WebSocket to dispatch commands to the ESP32-S3.'}
           </p>
         )}
       </section>
@@ -327,9 +332,9 @@ export const DriveControlPanel: React.FC<DriveControlPanelProps> = ({
               Closed-loop odometry move with 0.15m ramp
             </p>
           </div>
-          {taskState.taskActive && (
+          {activeTask.taskActive && (
             <span className="text-xs font-mono tabular-nums text-amber-700">
-              Rem: {taskState.remaining.toFixed(2)}m
+              Rem: {activeTask.remaining.toFixed(2)}m
             </span>
           )}
         </div>
@@ -369,7 +374,7 @@ export const DriveControlPanel: React.FC<DriveControlPanelProps> = ({
 
         <button
           type="button"
-          onClick={() => startMove(dispX, dispY, dispVel)}
+          onClick={() => dispatchDisplacementMove(dispX, dispY, dispVel)}
           className="w-full inline-flex items-center justify-center gap-1.5 py-2 px-4 rounded bg-slate-900 hover:bg-slate-800 text-white text-xs font-medium transition-colors"
         >
           <Navigation className="w-3.5 h-3.5" />
@@ -410,15 +415,14 @@ export const DriveControlPanel: React.FC<DriveControlPanelProps> = ({
         <div className="flex gap-2">
           <button
             type="button"
-            onClick={() => {
-              taskState.taskActive = false;
-              setWheels(
+            onClick={() =>
+              dispatchWheelCmd(
                 wheelTargets[0],
                 wheelTargets[1],
                 wheelTargets[2],
                 wheelTargets[3]
-              );
-            }}
+              )
+            }
             className="flex-1 py-1.5 px-3 rounded border border-slate-300 bg-white hover:bg-slate-50 text-slate-800 text-xs font-medium transition-colors"
           >
             Set Wheel RPMs
@@ -427,10 +431,10 @@ export const DriveControlPanel: React.FC<DriveControlPanelProps> = ({
             type="button"
             onClick={() =>
               setWheelTargets([
-                Math.round(mFL.targetRPM),
-                Math.round(mFR.targetRPM),
-                Math.round(mRL.targetRPM),
-                Math.round(mRR.targetRPM),
+                Math.round(activeMotors[0].targetRPM),
+                Math.round(activeMotors[1].targetRPM),
+                Math.round(activeMotors[2].targetRPM),
+                Math.round(activeMotors[3].targetRPM),
               ])
             }
             className="py-1.5 px-2.5 rounded border border-slate-200 bg-slate-50 hover:bg-slate-100 text-slate-600 text-xs font-medium transition-colors"

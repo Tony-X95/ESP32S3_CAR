@@ -1,6 +1,6 @@
 import React, { useState } from 'react';
 import { gConfig } from '../sim/config';
-import { motors, rpmHistory } from '../sim/motorControl';
+import { getActiveMotors, getActiveRpmHistory } from '../sim/runtime';
 
 const WHEEL_SERIES = [
   { key: 'fl' as const, targetKey: 'flTarget' as const, label: 'FL', color: '#0891B2' },
@@ -38,6 +38,9 @@ export const PidTelemetryChart: React.FC<{ tick: number }> = () => {
     if (len <= 1) return padL + plotW;
     return padL + (idx / (len - 1)) * plotW;
   };
+
+  const rpmHistory = getActiveRpmHistory();
+  const motors = getActiveMotors();
 
   const buildPath = (extractor: (s: (typeof rpmHistory)[number]) => number) => {
     if (rpmHistory.length === 0) return '';

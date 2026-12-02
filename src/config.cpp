@@ -36,6 +36,9 @@ const ConfigField CONFIG_FIELDS[] = {
     {"wheel_d",   "wheel_diameter",   "wheel_d",   FIELD_FLOAT, &gConfig.wheelDiameter,       0.01f,   1.0f},
     {"lat_scale", "lateral_scale",    "lat_scale", FIELD_FLOAT, &gConfig.lateralScale,        0.1f,    5.0f},
     {"radius",    "robot_radius",     "radius",    FIELD_FLOAT, &gConfig.robotRadius,         0.01f,   2.0f},
+    {"lat_sign",  "lateral_sign",     "lat_sign",  FIELD_INT,   &gConfig.latSign,             -1.0f,   1.0f},
+    {"yaw_sign",  "turn_sign",        "yaw_sign",  FIELD_INT,   &gConfig.yawSign,             -1.0f,   1.0f},
+    {"yaw_kp",    "heading_kp",       "yaw_kp",    FIELD_FLOAT, &gConfig.yawKp,               0.0f,    20.0f},
     {"kp",        "kp",               "kp",        FIELD_FLOAT, &gConfig.kp,                  0.0f,    100.0f},
     {"ki",        "ki",               "ki",        FIELD_FLOAT, &gConfig.ki,                  0.0f,    100.0f},
     {"kd",        "kd",               "kd",        FIELD_FLOAT, &gConfig.kd,                  0.0f,    100.0f},
@@ -54,6 +57,8 @@ void syncDerived() {
     if (gConfig.keyRpm > gConfig.maxRpm) {
         gConfig.keyRpm = gConfig.maxRpm;
     }
+    gConfig.latSign = (gConfig.latSign < 0) ? -1 : 1;
+    gConfig.yawSign = (gConfig.yawSign < 0) ? -1 : 1;
 }
 
 void setDefaults() {
@@ -66,6 +71,10 @@ void setDefaults() {
     gConfig.wheelDiameter = 0.080f;
     gConfig.lateralScale = 1.05f;
     gConfig.robotRadius = 0.18f;
+    // 默认按“俯视O型 / 触地X型”麦轮装配（俯视: FL=/, FR=\, RL=\, RR=/）
+    gConfig.latSign = 1;
+    gConfig.yawSign = 1;
+    gConfig.yawKp = 1.5f;
 
     gConfig.kp = 1.2f;
     gConfig.ki = 1.8f;
@@ -190,9 +199,9 @@ bool applyNumericField(const String &key, const String &valRaw) {
             if (f.type == FIELD_FLOAT) {
                 *static_cast<float *>(f.ptr) = clamped;
             } else if (f.type == FIELD_INT) {
-                *static_cast<int *>(f.ptr) = static_cast<int>(clamped + 0.5f);
+                *static_cast<int *>(f.ptr) = static_cast<int>(roundf(clamped));
             } else {
-                *static_cast<unsigned long *>(f.ptr) = static_cast<unsigned long>(clamped + 0.5f);
+                *static_cast<unsigned long *>(f.ptr) = static_cast<unsigned long>(roundf(clamped));
             }
             return true;
         }
@@ -442,6 +451,19 @@ bool configApply(const char *cmd, ConfigApplyResult *result) {
                 gConfig.useWifiTransport = next;
                 localRes.changed = true;
             }
+        } else if (keyLower == "mecanum" || keyLower == "wheel_layout") {
+            String vLower = val;
+            vLower.trim();
+            vLower.toLowerCase();
+            if (vLower == "o_ground" || vLower == "x_top" || vLower == "o" || vLower == "1") {
+                gConfig.latSign = -1;
+                gConfig.yawSign = -1;
+                localRes.changed = true;
+            } else if (vLower == "x_ground" || vLower == "o_top" || vLower == "x" || vLower == "0") {
+                gConfig.latSign = 1;
+                gConfig.yawSign = 1;
+                localRes.changed = true;
+            }
         } else if (applyNumericField(keyLower, val)) {
             localRes.changed = true;
         }
@@ -471,6 +493,7 @@ size_t configToJson(char *buf, size_t bufSize) {
         buf, bufSize,
         "{\"ppr\":%.1f,\"deadzone\":%d,\"pid_ms\":%lu,\"max_rpm\":%.1f,\"key_rpm\":%.1f,"
         "\"wheel_d\":%.4f,\"lat_scale\":%.3f,\"radius\":%.3f,"
+        "\"lat_sign\":%d,\"yaw_sign\":%d,\"yaw_kp\":%.2f,\"mecanum\":\"%s\","
         "\"kp\":%.3f,\"ki\":%.3f,\"kd\":%.3f,\"alpha\":%.2f,\"i_lim\":%.1f,"
         "\"info_ms\":%lu,\"status_ms\":%lu,\"cfg_ms\":%lu,\"wifi_ms\":%lu,"
         "\"ssid\":\"%s\",\"has_pwd\":%s,\"agent_ip\":\"%s\",\"agent_port\":%u,\"transport\":\"%s\"}",
@@ -482,6 +505,10 @@ size_t configToJson(char *buf, size_t bufSize) {
         gConfig.wheelDiameter,
         gConfig.lateralScale,
         gConfig.robotRadius,
+        gConfig.latSign,
+        gConfig.yawSign,
+        gConfig.yawKp,
+        (gConfig.latSign < 0) ? "x_top" : "o_top",
         gConfig.kp,
         gConfig.ki,
         gConfig.kd,

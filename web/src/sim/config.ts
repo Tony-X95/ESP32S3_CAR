@@ -6,11 +6,14 @@ export interface RobotConfig {
   maxRpm: number;
   keyRpm: number;
 
-  // Mecanum kinematics parameters
+  // Mecanum kinematics & heading stabilization parameters
   wheelDiameter: number;
   wheelCircum: number; // Derived: Math.PI * wheelDiameter
   lateralScale: number;
   robotRadius: number;
+  latSign: number; // +1: X-ground (O-top), -1: O-ground (X-top)
+  yawSign: number; // +1 or -1: turning torque sign
+  yawKp: number; // Heading-hold closed-loop gain (0 = off)
 
   // PID parameters
   kp: number;
@@ -62,6 +65,9 @@ type NumericConfigMap = {
   wheel_d: 'wheelDiameter';
   lat_scale: 'lateralScale';
   radius: 'robotRadius';
+  lat_sign: 'latSign';
+  yaw_sign: 'yawSign';
+  yaw_kp: 'yawKp';
   kp: 'kp';
   ki: 'ki';
   kd: 'kd';
@@ -181,6 +187,45 @@ export const CONFIG_FIELDS: Array<
     maxVal: 2.0,
     step: 0.005,
     description: 'Effective turning radius for angular.z scaling',
+  },
+  {
+    name: 'lat_sign',
+    alias: 'lateral_sign',
+    prop: 'latSign',
+    label: 'Lateral Sign',
+    unit: '±1',
+    group: 'kinematics',
+    type: 'int',
+    minVal: -1,
+    maxVal: 1,
+    step: 2,
+    description: '-1 for O-ground (X-top), +1 for X-ground (O-top)',
+  },
+  {
+    name: 'yaw_sign',
+    alias: 'turn_sign',
+    prop: 'yawSign',
+    label: 'Yaw Torque Sign',
+    unit: '±1',
+    group: 'kinematics',
+    type: 'int',
+    minVal: -1,
+    maxVal: 1,
+    step: 2,
+    description: 'Turning torque direction (-1 typical for O-ground when Ly > Lx)',
+  },
+  {
+    name: 'yaw_kp',
+    alias: 'heading_kp',
+    prop: 'yawKp',
+    label: 'Heading Hold Kp',
+    unit: '1/s',
+    group: 'kinematics',
+    type: 'float',
+    minVal: 0,
+    maxVal: 20,
+    step: 0.1,
+    description: 'Closed-loop yaw drift suppression gain (0 = off)',
   },
   {
     name: 'kp',
@@ -328,6 +373,9 @@ export function createDefaultConfig(): RobotConfig {
     wheelCircum: Math.PI * 0.08,
     lateralScale: 1.05,
     robotRadius: 0.18,
+    latSign: 1,
+    yawSign: 1,
+    yawKp: 1.5,
 
     kp: 1.2,
     ki: 1.8,
@@ -354,6 +402,8 @@ export function syncDerived(cfg: RobotConfig): RobotConfig {
   if (cfg.keyRpm > cfg.maxRpm) {
     cfg.keyRpm = cfg.maxRpm;
   }
+  cfg.latSign = cfg.latSign < 0 ? -1 : 1;
+  cfg.yawSign = cfg.yawSign < 0 ? -1 : 1;
   return cfg;
 }
 
@@ -657,6 +707,17 @@ export function configApply(cmd: string): {
         gConfig.useWifiTransport = next;
         localRes.changed = true;
       }
+    } else if (keyLower === 'mecanum' || keyLower === 'wheel_layout') {
+      const vLower = val.trim().toLowerCase();
+      if (vLower === 'o_ground' || vLower === 'x_top' || vLower === 'o' || vLower === '1') {
+        gConfig.latSign = -1;
+        gConfig.yawSign = -1;
+        localRes.changed = true;
+      } else if (vLower === 'x_ground' || vLower === 'o_top' || vLower === 'x' || vLower === '0') {
+        gConfig.latSign = 1;
+        gConfig.yawSign = 1;
+        localRes.changed = true;
+      }
     } else if (applyNumericField(keyLower, val)) {
       localRes.changed = true;
     }
@@ -684,6 +745,10 @@ export function configToJson(): string {
     wheel_d: Number(gConfig.wheelDiameter.toFixed(4)),
     lat_scale: Number(gConfig.lateralScale.toFixed(3)),
     radius: Number(gConfig.robotRadius.toFixed(3)),
+    lat_sign: gConfig.latSign,
+    yaw_sign: gConfig.yawSign,
+    yaw_kp: Number(gConfig.yawKp.toFixed(2)),
+    mecanum: gConfig.latSign < 0 ? 'x_top' : 'o_top',
     kp: Number(gConfig.kp.toFixed(3)),
     ki: Number(gConfig.ki.toFixed(3)),
     kd: Number(gConfig.kd.toFixed(3)),

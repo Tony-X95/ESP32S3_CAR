@@ -14,11 +14,14 @@ struct RobotConfig {
     float maxRpm;
     float keyRpm;
 
-    // 麦轮运动学参数
+    // 麦轮运动学与航向稳定参数
     float wheelDiameter;
     float wheelCircum; // 派生值: PI * wheelDiameter
     float lateralScale;
     float robotRadius;
+    int latSign;       // +1: 触地X型(俯视O型), -1: 触地O型(俯视X型)
+    int yawSign;       // +1 或 -1: 转向力矩方向(触地O型长车身通常为 -1)
+    float yawKp;       // 平移/位移任务的航向保持闭环增益 (0=关闭)
 
     // PID 参数
     float kp;

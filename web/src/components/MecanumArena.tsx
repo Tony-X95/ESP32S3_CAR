@@ -2,13 +2,13 @@ import React, { useEffect, useRef, useState } from 'react';
 import { Crosshair, RotateCcw, ZoomIn, ZoomOut } from 'lucide-react';
 import { gConfig } from '../sim/config';
 import {
-  motors,
-  poseTrail,
-  resetArenaPose,
-  robotPose,
-  startMove,
-  taskState,
-} from '../sim/motorControl';
+  dispatchDisplacementMove,
+  dispatchResetPose,
+  getActiveMotors,
+  getActivePose,
+  getActivePoseTrail,
+  getActiveTaskView,
+} from '../sim/runtime';
 
 interface MecanumArenaProps {
   onPoseReset?: () => void;
@@ -29,9 +29,14 @@ export const MecanumArena: React.FC<MecanumArenaProps> = ({ onPoseReset }) => {
       const dt = Math.min(0.1, (now - lastTime) / 1000);
       lastTime = now;
 
+      const activeMotors = getActiveMotors();
+      const activePose = getActivePose();
+      const activeTrail = getActivePoseTrail();
+      const activeTask = getActiveTaskView();
+
       // Advance wheel visual roller phase
       for (let i = 0; i < 4; i++) {
-        const rpm = motors[i].currentRPM;
+        const rpm = activeMotors[i].currentRPM;
         wheelPhaseRef.current[i] =
           (wheelPhaseRef.current[i] + (rpm / 60) * dt * 2 * Math.PI) % (Math.PI * 2);
       }
@@ -60,8 +65,8 @@ export const MecanumArena: React.FC<MecanumArenaProps> = ({ onPoseReset }) => {
           ctx.fillRect(0, 0, w, h);
 
           // Camera centered slightly around robot pose (smooth follow with world grid)
-          const camX = robotPose.x;
-          const camY = robotPose.y;
+          const camX = activePose.x;
+          const camY = activePose.y;
           const toScreenX = (wx: number) => w / 2 + (wx - camX) * pxPerMeter;
           const toScreenY = (wy: number) => h / 2 - (wy - camY) * pxPerMeter;
 
@@ -122,9 +127,9 @@ export const MecanumArena: React.FC<MecanumArenaProps> = ({ onPoseReset }) => {
           ctx.stroke();
 
           // Odometry path trail
-          if (poseTrail.length > 1) {
+          if (activeTrail.length > 1) {
             ctx.beginPath();
-            poseTrail.forEach((pt, idx) => {
+            activeTrail.forEach((pt, idx) => {
               const sx = toScreenX(pt.x);
               const sy = toScreenY(pt.y);
               if (idx === 0) ctx.moveTo(sx, sy);
@@ -136,18 +141,18 @@ export const MecanumArena: React.FC<MecanumArenaProps> = ({ onPoseReset }) => {
           }
 
           // Active displacement task target vector
-          if (taskState.taskActive) {
-            const remBodyX = taskState.tX - taskState.curX;
-            const remBodyY = taskState.tY - taskState.curY;
-            const cosT = Math.cos(robotPose.theta);
-            const sinT = Math.sin(robotPose.theta);
-            const targetWorldX = robotPose.x + remBodyX * cosT - remBodyY * sinT;
-            const targetWorldY = robotPose.y + remBodyX * sinT + remBodyY * cosT;
+          if (activeTask.taskActive && (activeTask.tX !== 0 || activeTask.tY !== 0)) {
+            const remBodyX = activeTask.tX - activeTask.curX;
+            const remBodyY = activeTask.tY - activeTask.curY;
+            const cosT = Math.cos(activePose.theta);
+            const sinT = Math.sin(activePose.theta);
+            const targetWorldX = activePose.x + remBodyX * cosT - remBodyY * sinT;
+            const targetWorldY = activePose.y + remBodyX * sinT + remBodyY * cosT;
 
             const tx = toScreenX(targetWorldX);
             const ty = toScreenY(targetWorldY);
-            const rx = toScreenX(robotPose.x);
-            const ry = toScreenY(robotPose.y);
+            const rx = toScreenX(activePose.x);
+            const ry = toScreenY(activePose.y);
 
             ctx.save();
             ctx.setLineDash([5, 4]);
@@ -170,14 +175,14 @@ export const MecanumArena: React.FC<MecanumArenaProps> = ({ onPoseReset }) => {
             ctx.stroke();
           }
 
-          // Draw ESP32-S3 Mecanum Rover at robotPose
-          const rx = toScreenX(robotPose.x);
-          const ry = toScreenY(robotPose.y);
+          // Draw ESP32-S3 Mecanum Rover at activePose
+          const rx = toScreenX(activePose.x);
+          const ry = toScreenY(activePose.y);
 
           ctx.save();
           ctx.translate(rx, ry);
           // Canvas +Y is down, world +Y is up, CCW +theta rotates left
-          ctx.rotate(-robotPose.theta);
+          ctx.rotate(-activePose.theta);
 
           // Scale chassis visually based on robotRadius (default 0.18m)
           const halfLen = Math.max(26, gConfig.robotRadius * 0.65 * pxPerMeter);
@@ -212,21 +217,24 @@ export const MecanumArena: React.FC<MecanumArenaProps> = ({ onPoseReset }) => {
 
           // 4 Mecanum wheels: FL (-x, -y), FR (+x, -y), RL (-x, +y), RR (+x, +y)
           // Canvas y negative = forward
+          // latSign < 0 (O-ground / X-top): FL=\ (+1), FR=/ (-1), RL=/ (-1), RR=\ (+1)
+          // latSign > 0 (X-ground / O-top): FL=/ (-1), FR=\ (+1), RL=\ (+1), RR=/ (-1)
+          const rSign = gConfig.latSign < 0 ? 1 : -1;
           const wheelLayout: Array<{
             idx: number;
             cx: number;
             cy: number;
-            rollerSlope: number; // +1 or -1 for X-pattern mecanum rollers
+            rollerSlope: number;
             label: string;
           }> = [
-            { idx: 0, cx: -halfWid - wheelW * 0.65, cy: -halfLen * 0.62, rollerSlope: 1, label: 'FL' },
-            { idx: 1, cx: halfWid + wheelW * 0.65, cy: -halfLen * 0.62, rollerSlope: -1, label: 'FR' },
-            { idx: 2, cx: -halfWid - wheelW * 0.65, cy: halfLen * 0.62, rollerSlope: -1, label: 'RL' },
-            { idx: 3, cx: halfWid + wheelW * 0.65, cy: halfLen * 0.62, rollerSlope: 1, label: 'RR' },
+            { idx: 0, cx: -halfWid - wheelW * 0.65, cy: -halfLen * 0.62, rollerSlope: rSign, label: 'FL' },
+            { idx: 1, cx: halfWid + wheelW * 0.65, cy: -halfLen * 0.62, rollerSlope: -rSign, label: 'FR' },
+            { idx: 2, cx: -halfWid - wheelW * 0.65, cy: halfLen * 0.62, rollerSlope: -rSign, label: 'RL' },
+            { idx: 3, cx: halfWid + wheelW * 0.65, cy: halfLen * 0.62, rollerSlope: rSign, label: 'RR' },
           ];
 
           for (const wl of wheelLayout) {
-            const m = motors[wl.idx];
+            const m = activeMotors[wl.idx];
             const rpmRatio = Math.min(1, Math.abs(m.currentRPM) / Math.max(1, gConfig.maxRpm));
             ctx.save();
             ctx.translate(wl.cx, wl.cy);
@@ -268,11 +276,11 @@ export const MecanumArena: React.FC<MecanumArenaProps> = ({ onPoseReset }) => {
           }
 
           // Instantaneous body velocity vector
-          const speed = Math.hypot(robotPose.vx, robotPose.vy);
+          const speed = Math.hypot(activePose.vx, activePose.vy);
           if (speed > 0.02) {
             const vecScale = 65;
-            const endX = robotPose.vx * vecScale;
-            const endY = -robotPose.vy * vecScale;
+            const endX = activePose.vx * vecScale;
+            const endY = -activePose.vy * vecScale;
             ctx.strokeStyle = '#06B6D4';
             ctx.lineWidth = 2.2;
             ctx.beginPath();
@@ -301,25 +309,27 @@ export const MecanumArena: React.FC<MecanumArenaProps> = ({ onPoseReset }) => {
   const screenToWorld = (clientX: number, clientY: number): { wx: number; wy: number } | null => {
     const canvas = canvasRef.current;
     if (!canvas) return null;
+    const activePose = getActivePose();
     const rect = canvas.getBoundingClientRect();
     const sx = clientX - rect.left;
     const sy = clientY - rect.top;
-    const wx = robotPose.x + (sx - rect.width / 2) / pxPerMeter;
-    const wy = robotPose.y - (sy - rect.height / 2) / pxPerMeter;
+    const wx = activePose.x + (sx - rect.width / 2) / pxPerMeter;
+    const wy = activePose.y - (sy - rect.height / 2) / pxPerMeter;
     return { wx, wy };
   };
 
   const handleCanvasClick = (e: React.MouseEvent<HTMLCanvasElement>) => {
     const world = screenToWorld(e.clientX, e.clientY);
     if (!world) return;
-    const dwx = world.wx - robotPose.x;
-    const dwy = world.wy - robotPose.y;
+    const activePose = getActivePose();
+    const dwx = world.wx - activePose.x;
+    const dwy = world.wy - activePose.y;
     // Transform world delta into robot body frame (dx = right+, dy = forward+)
-    const cosT = Math.cos(robotPose.theta);
-    const sinT = Math.sin(robotPose.theta);
+    const cosT = Math.cos(activePose.theta);
+    const sinT = Math.sin(activePose.theta);
     const bodyDx = dwx * cosT + dwy * sinT;
     const bodyDy = -dwx * sinT + dwy * cosT;
-    startMove(bodyDx, bodyDy, gConfig.keyRpm);
+    dispatchDisplacementMove(bodyDx, bodyDy, gConfig.keyRpm);
   };
 
   const handleMouseMove = (e: React.MouseEvent<HTMLCanvasElement>) => {
@@ -328,6 +338,8 @@ export const MecanumArena: React.FC<MecanumArenaProps> = ({ onPoseReset }) => {
       setCursorCoords({ x: world.wx, y: world.wy });
     }
   };
+
+  const activePose = getActivePose();
 
   return (
     <div className="flex flex-col h-full bg-white border border-slate-200 rounded-lg overflow-hidden">
@@ -361,7 +373,7 @@ export const MecanumArena: React.FC<MecanumArenaProps> = ({ onPoseReset }) => {
           <button
             type="button"
             onClick={() => {
-              resetArenaPose();
+              dispatchResetPose();
               onPoseReset?.();
             }}
             className="inline-flex items-center gap-1.5 px-2.5 py-1.5 text-xs font-medium rounded border border-slate-200 bg-white text-slate-700 hover:bg-slate-50 transition-colors whitespace-nowrap shrink-0"
@@ -385,26 +397,33 @@ export const MecanumArena: React.FC<MecanumArenaProps> = ({ onPoseReset }) => {
         <div className="pointer-events-none absolute top-3 left-3 bg-white/90 backdrop-blur-xs border border-slate-200 rounded px-3 py-2 text-xs font-mono tabular-nums text-slate-700">
           <div className="flex items-center gap-4">
             <span>
-              X: <strong className="text-slate-900">{robotPose.x.toFixed(3)}</strong> m
+              X: <strong className="text-slate-900">{activePose.x.toFixed(3)}</strong> m
             </span>
             <span>
-              Y: <strong className="text-slate-900">{robotPose.y.toFixed(3)}</strong> m
+              Y: <strong className="text-slate-900">{activePose.y.toFixed(3)}</strong> m
             </span>
             <span>
               Heading:{' '}
               <strong className="text-slate-900">
-                {((robotPose.theta * 180) / Math.PI).toFixed(1)}°
+                {((activePose.theta * 180) / Math.PI).toFixed(1)}°
               </strong>
             </span>
           </div>
-          {cursorCoords && (
-            <div className="mt-1 text-[11px] text-slate-500 flex items-center gap-1.5">
-              <Crosshair className="w-3 h-3 text-cyan-600" />
-              <span>
-                Cursor: ({cursorCoords.x.toFixed(2)}m, {cursorCoords.y.toFixed(2)}m)
+          <div className="mt-1 text-[11px] text-slate-500 flex items-center gap-3">
+            <span>
+              Wheel:{' '}
+              <strong className="text-slate-700">
+                {gConfig.latSign > 0 ? 'O-Top / X-Ground' : 'X-Top / O-Ground'}
+              </strong>{' '}
+              (lat={gConfig.latSign > 0 ? '+1' : '-1'}, yaw={gConfig.yawSign > 0 ? '+1' : '-1'})
+            </span>
+            {cursorCoords && (
+              <span className="flex items-center gap-1">
+                <Crosshair className="w-3 h-3 text-cyan-600" />
+                ({cursorCoords.x.toFixed(2)}m, {cursorCoords.y.toFixed(2)}m)
               </span>
-            </div>
-          )}
+            )}
+          </div>
         </div>
       </div>
     </div>

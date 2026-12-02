@@ -107,6 +107,10 @@ All parameters can be read on `/config_info` and modified live via `/config_set`
 | `wheel_d` | `wheel_diameter` | `0.080` | `0.01 .. 1.0` | Wheel diameter in meters (recomputes `wheelCircum`) |
 | `lat_scale` | `lateral_scale` | `1.05` | `0.1 .. 5.0` | Lateral odometry/displacement slip compensation |
 | `radius` | `robot_radius` | `0.18` | `0.01 .. 2.0` | Effective turning radius $L_x + L_y$ (m) for `angular.z` |
+| `lat_sign` | `lateral_sign` | `1` | `-1` / `1` | Lateral kinematics sign (`1`: Top-O / Ground-X `FL=/ FR=\ RL=\ RR=/`; `-1`: Top-X / Ground-O `FL=\ FR=/ RL=/ RR=\`) |
+| `yaw_sign` | `turn_sign` | `1` | `-1` / `1` | Angular rotation torque direction (`1` for Top-O / Ground-X; `-1` for Top-X / Ground-O when $L_y > L_x$) |
+| `yaw_kp` | `heading_kp` | `1.5` | `0.0 .. 20.0` | Closed-loop encoder heading-hold gain during translation & displacement moves (`0` = off) |
+| `mecanum` | `wheel_layout` | `"o_top"` | `"o_top"` / `"x_top"` | Preset alias (`"o_top"`/`"x_ground"` sets `lat_sign=1, yaw_sign=1`; `"x_top"`/`"o_ground"` sets `lat_sign=-1, yaw_sign=-1`) |
 | `kp` / `ki` / `kd` | — | `1.2` / `1.8` / `0.05` | `0 .. 100` | PID gains |
 | `alpha` | `rpm_filter_alpha` | `0.25` | `0.01 .. 1.0` | Low-pass filter coefficient on raw RPM |
 | `i_lim` | `integral_limit` | `130.0` | `0 .. 1000` | PID integral anti-windup clamp |

@@ -217,6 +217,31 @@ let prevDistRR = 0;
 let tPid = 0;
 let simStartMs = 0;
 
+let yawHoldActive = false;
+let holdVx = 0;
+let holdVy = 0;
+let holdFL = 0;
+let holdFR = 0;
+let holdRL = 0;
+let holdRR = 0;
+
+function computeYawCorrection(
+  refFL: number,
+  refFR: number,
+  refRL: number,
+  refRR: number,
+  maxCorrRpm: number
+): number {
+  if (gConfig.yawKp <= 0 || gConfig.wheelCircum <= 0.001) return 0;
+  const d1 = mFL.dist() - refFL;
+  const d2 = mFR.dist() - refFR;
+  const d3 = mRL.dist() - refRL;
+  const d4 = mRR.dist() - refRR;
+  const errYawDist = (gConfig.yawSign * (-d1 + d2 - d3 + d4)) / 4;
+  const errYawRpm = (errYawDist / gConfig.wheelCircum) * 60;
+  return constrain(-gConfig.yawKp * errYawRpm, -maxCorrRpm, maxCorrRpm);
+}
+
 export function setWheels(fl: number, fr: number, rl: number, rr: number): void {
   const m = Math.max(Math.abs(fl), Math.abs(fr), Math.abs(rl), Math.abs(rr));
   if (m > gConfig.maxRpm && m > 0) {
@@ -234,11 +259,14 @@ export function setWheels(fl: number, fr: number, rl: number, rr: number): void 
 
 export function stopAll(): void {
   taskState.taskActive = false;
+  yawHoldActive = false;
   setWheels(0, 0, 0, 0);
 }
 
 export function moveOmni(vx: number, vy: number, vw: number): void {
-  setWheels(vy + vx - vw, vy - vx + vw, vy - vx - vw, vy + vx + vw);
+  const lx = vx * gConfig.latSign;
+  const lw = vw * gConfig.yawSign;
+  setWheels(vy + lx - lw, vy - lx + lw, vy - lx - lw, vy + lx + lw);
 }
 
 export function moveTwist(linearX: number, linearY: number, angularZ: number): void {
@@ -253,7 +281,30 @@ export function moveTwist(linearX: number, linearY: number, angularZ: number): v
   const vy = linearX * msToRpm;
   const vx = -linearY * msToRpm;
   const vw = angularZ * gConfig.robotRadius * msToRpm;
-  moveOmni(vx, vy, vw);
+
+  if (Math.abs(angularZ) < 1e-4 && gConfig.yawKp > 0) {
+    if (!yawHoldActive) {
+      holdFL = mFL.dist();
+      holdFR = mFR.dist();
+      holdRL = mRL.dist();
+      holdRR = mRR.dist();
+      yawHoldActive = true;
+    }
+    holdVx = vx;
+    holdVy = vy;
+    const spdRef = Math.max(Math.abs(vx), Math.abs(vy));
+    const vwCorr = computeYawCorrection(
+      holdFL,
+      holdFR,
+      holdRL,
+      holdRR,
+      Math.max(15, spdRef * 0.4)
+    );
+    moveOmni(vx, vy, vwCorr);
+  } else {
+    yawHoldActive = false;
+    moveOmni(vx, vy, vw);
+  }
 }
 
 export function startMove(dx: number, dy: number, vIn: number): void {
@@ -273,6 +324,7 @@ export function startMove(dx: number, dy: number, vIn: number): void {
   taskState.curX = 0;
   taskState.curY = 0;
   taskState.remaining = dist;
+  yawHoldActive = false;
   taskState.taskActive = true;
   moveOmni((dx / dist) * taskState.tVel, (dy / dist) * taskState.tVel, 0);
 }
@@ -284,7 +336,7 @@ export function updateMove(): void {
   const d3 = mRL.dist() - taskState.sRL;
   const d4 = mRR.dist() - taskState.sRR;
   const curY = (d1 + d2 + d3 + d4) / 4;
-  const curX = (d1 - d2 - d3 + d4) / 4 / gConfig.lateralScale;
+  const curX = (gConfig.latSign * (d1 - d2 - d3 + d4)) / 4 / gConfig.lateralScale;
 
   taskState.curX = curX;
   taskState.curY = curY;
@@ -300,7 +352,14 @@ export function updateMove(): void {
   }
   const spd =
     taskState.tVel * (rem < 0.15 ? constrain(rem / 0.15, 0.35, 1.0) : 1.0);
-  moveOmni((rx / rem) * spd, (ry / rem) * spd, 0);
+  const vwCorr = computeYawCorrection(
+    taskState.sFL,
+    taskState.sFR,
+    taskState.sRL,
+    taskState.sRR,
+    spd * 0.4
+  );
+  moveOmni((rx / rem) * spd, (ry / rem) * spd, vwCorr);
 }
 
 export function parseCmd(cmdRaw: string): boolean {
@@ -331,17 +390,49 @@ export function parseCmd(cmdRaw: string): boolean {
     const k = cmd.toUpperCase();
     const v = gConfig.keyRpm;
     const d = v * 0.7071;
-    if (k === 'W') moveOmni(0, v, 0);
-    else if (k === 'X') moveOmni(0, -v, 0);
-    else if (k === 'A') moveOmni(-v, 0, 0);
-    else if (k === 'D') moveOmni(v, 0, 0);
-    else if (k === 'Q') moveOmni(-d, d, 0);
-    else if (k === 'E') moveOmni(d, d, 0);
-    else if (k === 'Z') moveOmni(-d, -d, 0);
-    else if (k === 'C') moveOmni(d, -d, 0);
-    else if (k === 'S') moveOmni(0, 0, v * 0.8);
-    else if (k === '0') stopAll();
+    if (k === '0') {
+      stopAll();
+      return true;
+    }
+    if (k === 'S') {
+      yawHoldActive = false;
+      moveOmni(0, 0, v * 0.8);
+      return true;
+    }
+    let vx = 0;
+    let vy = 0;
+    if (k === 'W') { vx = 0; vy = v; }
+    else if (k === 'X') { vx = 0; vy = -v; }
+    else if (k === 'A') { vx = -v; vy = 0; }
+    else if (k === 'D') { vx = v; vy = 0; }
+    else if (k === 'Q') { vx = -d; vy = d; }
+    else if (k === 'E') { vx = d; vy = d; }
+    else if (k === 'Z') { vx = -d; vy = -d; }
+    else if (k === 'C') { vx = d; vy = -d; }
     else return false;
+
+    if (gConfig.yawKp > 0) {
+      if (!yawHoldActive) {
+        holdFL = mFL.dist();
+        holdFR = mFR.dist();
+        holdRL = mRL.dist();
+        holdRR = mRR.dist();
+        yawHoldActive = true;
+      }
+      holdVx = vx;
+      holdVy = vy;
+      const vwCorr = computeYawCorrection(
+        holdFL,
+        holdFR,
+        holdRL,
+        holdRR,
+        Math.max(15, v * 0.4)
+      );
+      moveOmni(vx, vy, vwCorr);
+    } else {
+      yawHoldActive = false;
+      moveOmni(vx, vy, 0);
+    }
     return true;
   }
 
@@ -350,6 +441,7 @@ export function parseCmd(cmdRaw: string): boolean {
     const vals = parts.slice(0, 4).map((p) => Number.parseFloat(p.trim()));
     if (vals.every((n) => Number.isFinite(n))) {
       taskState.taskActive = false;
+      yawHoldActive = false;
       setWheels(vals[0], vals[1], vals[2], vals[3]);
       return true;
     }
@@ -373,16 +465,12 @@ function integratePose(dt: number): void {
   prevDistRL = d3;
   prevDistRR = d4;
 
-  // Body-frame incremental displacements matching firmware kinematics:
-  // FL = vy + vx - vw, FR = vy - vx + vw, RL = vy - vx - vw, RR = vy + vx + vw
+  // Body-frame incremental displacements matching firmware kinematics + latSign/yawSign:
   const dBodyY = (dd1 + dd2 + dd3 + dd4) / 4; // forward (+)
-  const dBodyX = (dd1 - dd2 - dd3 + dd4) / 4 / gConfig.lateralScale; // right (+)
-  const dTheta = (-dd1 + dd2 - dd3 + dd4) / 4 / Math.max(0.01, gConfig.robotRadius); // CCW (+)
+  const dBodyX = (gConfig.latSign * (dd1 - dd2 - dd3 + dd4)) / 4 / gConfig.lateralScale; // right (+)
+  const dTheta = (gConfig.yawSign * (-dd1 + dd2 - dd3 + dd4)) / 4 / Math.max(0.01, gConfig.robotRadius); // CCW (+)
 
   const midTheta = robotPose.theta + dTheta * 0.5;
-  // Standard top-down arena: theta=0 faces +Y (up), +X is right
-  // Forward (dBodyY) moves along (-sin(theta), cos(theta)) when CCW is +theta
-  // Right (dBodyX) moves along (cos(theta), sin(theta))
   const cosT = Math.cos(midTheta);
   const sinT = Math.sin(midTheta);
 
@@ -431,7 +519,19 @@ export function motorUpdate(nowMs: number): boolean {
   if (nowMs - tPid >= gConfig.pidIntervalMs) {
     const dt = (nowMs - tPid) / 1000;
     tPid = nowMs;
-    if (taskState.taskActive) updateMove();
+    if (taskState.taskActive) {
+      updateMove();
+    } else if (yawHoldActive) {
+      const spdRef = Math.max(Math.abs(holdVx), Math.abs(holdVy));
+      const vwCorr = computeYawCorrection(
+        holdFL,
+        holdFR,
+        holdRL,
+        holdRR,
+        Math.max(15, spdRef * 0.4)
+      );
+      moveOmni(holdVx, holdVy, vwCorr);
+    }
     mFL.update(dt);
     mFR.update(dt);
     mRL.update(dt);

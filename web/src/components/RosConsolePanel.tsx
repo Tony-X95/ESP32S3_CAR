@@ -1,13 +1,14 @@
 import React, { useState } from 'react';
 import { Radio, Send, ShieldAlert, Usb, Wifi } from 'lucide-react';
 import { gConfig } from '../sim/config';
+import { realityStore } from '../sim/realityBridge';
+import { rosSim, setBootButtonPressed, type RosSnapshot } from '../sim/rosComm';
 import {
-  injectRosTopic,
-  rosSim,
-  sendSerialRecoveryCommand,
-  setBootButtonPressed,
-  type RosSnapshot,
-} from '../sim/rosComm';
+  dispatchRosTopic,
+  dispatchSerialRecovery,
+  type RuntimeMode,
+  type TransportMode,
+} from '../sim/runtime';
 
 type SubTopic = '/cmd_vel' | '/wheel_cmd' | '/motor_cmd' | '/config_set' | '/wifi_set';
 
@@ -63,8 +64,18 @@ const TOPIC_PRESETS: Record<SubTopic, Array<{ label: string; payload: string }>>
   ],
 };
 
-export const RosConsolePanel: React.FC<{ snapshot: RosSnapshot }> = ({
+interface RosConsolePanelProps {
+  mode: RuntimeMode;
+  transport: TransportMode;
+  snapshot: RosSnapshot;
+  onSwitchTransport: (next: TransportMode) => void;
+}
+
+export const RosConsolePanel: React.FC<RosConsolePanelProps> = ({
+  mode,
+  transport,
   snapshot,
+  onSwitchTransport,
 }) => {
   const [selectedTopic, setSelectedTopic] = useState<SubTopic>('/motor_cmd');
   const [payloadText, setPayloadText] = useState<string>(
@@ -80,7 +91,7 @@ export const RosConsolePanel: React.FC<{ snapshot: RosSnapshot }> = ({
 
   const handlePublish = (e: React.FormEvent) => {
     e.preventDefault();
-    injectRosTopic(selectedTopic, payloadText);
+    dispatchRosTopic(selectedTopic, payloadText);
     setForceTick((t) => t + 1);
   };
 
@@ -93,7 +104,7 @@ export const RosConsolePanel: React.FC<{ snapshot: RosSnapshot }> = ({
 
   return (
     <div className="grid grid-cols-1 lg:grid-cols-12 gap-4" data-tick={forceTick}>
-      {/* Left: micro-ROS Agent State Machine & Transport Simulator */}
+      {/* Left: micro-ROS Agent State Machine & Transport Controls */}
       <div className="lg:col-span-5 flex flex-col gap-4">
         <section className="bg-white border border-slate-200 rounded-lg p-4">
           <div className="flex items-center justify-between mb-3">
@@ -105,7 +116,38 @@ export const RosConsolePanel: React.FC<{ snapshot: RosSnapshot }> = ({
             </span>
           </div>
 
-          <div className="grid grid-cols-2 gap-3 text-xs border-t border-slate-100 pt-3">
+          {/* Direct Serial / Wi-Fi Switch */}
+          <div className="mb-3 flex items-center justify-between gap-2 pb-3 border-b border-slate-100">
+            <span className="text-xs text-slate-600">Switch Transport</span>
+            <div className="inline-flex items-center p-0.5 bg-slate-100 border border-slate-200 rounded-md">
+              <button
+                type="button"
+                onClick={() => onSwitchTransport('serial')}
+                className={`inline-flex items-center gap-1.5 px-3 py-1 rounded text-xs font-medium transition-colors ${
+                  transport === 'serial'
+                    ? 'bg-white text-slate-900 shadow-xs'
+                    : 'text-slate-600 hover:text-slate-900'
+                }`}
+              >
+                <Usb className="w-3.5 h-3.5" />
+                Serial
+              </button>
+              <button
+                type="button"
+                onClick={() => onSwitchTransport('wifi')}
+                className={`inline-flex items-center gap-1.5 px-3 py-1 rounded text-xs font-medium transition-colors ${
+                  transport === 'wifi'
+                    ? 'bg-white text-slate-900 shadow-xs'
+                    : 'text-slate-600 hover:text-slate-900'
+                }`}
+              >
+                <Wifi className="w-3.5 h-3.5" />
+                Wi-Fi
+              </button>
+            </div>
+          </div>
+
+          <div className="grid grid-cols-2 gap-3 text-xs">
             <div>
               <span className="text-slate-500 block">Configured Transport</span>
               <span className="font-mono font-medium text-slate-900">
@@ -132,66 +174,78 @@ export const RosConsolePanel: React.FC<{ snapshot: RosSnapshot }> = ({
             </div>
           </div>
 
-          {/* External Agent Reachability Toggles */}
-          <div className="mt-4 pt-3 border-t border-slate-100 space-y-2">
-            <p className="text-xs font-medium text-slate-700">
-              Simulated Host Agent Processes
-            </p>
-            <div className="grid grid-cols-2 gap-2">
-              <button
-                type="button"
-                onClick={() => {
-                  rosSim.serialAgentOnline = !rosSim.serialAgentOnline;
-                  setForceTick((t) => t + 1);
-                }}
-                className={`inline-flex items-center justify-center gap-1.5 py-2 px-3 rounded border text-xs font-medium transition-colors ${
-                  snapshot.serialAgentOnline
-                    ? 'bg-emerald-50 border-emerald-200 text-emerald-800'
-                    : 'bg-slate-50 border-slate-200 text-slate-600'
-                }`}
-              >
-                <Usb className="w-3.5 h-3.5" />
-                <span>Serial Agent: {snapshot.serialAgentOnline ? 'ON' : 'OFF'}</span>
-              </button>
-              <button
-                type="button"
-                onClick={() => {
-                  rosSim.udpAgentOnline = !rosSim.udpAgentOnline;
-                  setForceTick((t) => t + 1);
-                }}
-                className={`inline-flex items-center justify-center gap-1.5 py-2 px-3 rounded border text-xs font-medium transition-colors ${
-                  snapshot.udpAgentOnline
-                    ? 'bg-emerald-50 border-emerald-200 text-emerald-800'
-                    : 'bg-slate-50 border-slate-200 text-slate-600'
-                }`}
-              >
-                <Wifi className="w-3.5 h-3.5" />
-                <span>UDP Agent: {snapshot.udpAgentOnline ? 'ON' : 'OFF'}</span>
-              </button>
+          {mode === 'simulation' ? (
+            <div className="mt-4 pt-3 border-t border-slate-100 space-y-2">
+              <p className="text-xs font-medium text-slate-700">
+                Simulated Host Agent Processes
+              </p>
+              <div className="grid grid-cols-2 gap-2">
+                <button
+                  type="button"
+                  onClick={() => {
+                    rosSim.serialAgentOnline = !rosSim.serialAgentOnline;
+                    setForceTick((t) => t + 1);
+                  }}
+                  className={`inline-flex items-center justify-center gap-1.5 py-2 px-3 rounded border text-xs font-medium transition-colors ${
+                    snapshot.serialAgentOnline
+                      ? 'bg-emerald-50 border-emerald-200 text-emerald-800'
+                      : 'bg-slate-50 border-slate-200 text-slate-600'
+                  }`}
+                >
+                  <Usb className="w-3.5 h-3.5" />
+                  <span>Serial Agent: {snapshot.serialAgentOnline ? 'ON' : 'OFF'}</span>
+                </button>
+                <button
+                  type="button"
+                  onClick={() => {
+                    rosSim.udpAgentOnline = !rosSim.udpAgentOnline;
+                    setForceTick((t) => t + 1);
+                  }}
+                  className={`inline-flex items-center justify-center gap-1.5 py-2 px-3 rounded border text-xs font-medium transition-colors ${
+                    snapshot.udpAgentOnline
+                      ? 'bg-emerald-50 border-emerald-200 text-emerald-800'
+                      : 'bg-slate-50 border-slate-200 text-slate-600'
+                  }`}
+                >
+                  <Wifi className="w-3.5 h-3.5" />
+                  <span>UDP Agent: {snapshot.udpAgentOnline ? 'ON' : 'OFF'}</span>
+                </button>
+              </div>
             </div>
-          </div>
+          ) : (
+            <div className="mt-4 pt-3 border-t border-slate-100 space-y-2 text-xs">
+              <p className="font-medium text-slate-700">
+                Reality Hardware Bridge Setup
+              </p>
+              <pre className="p-2 rounded bg-slate-50 border border-slate-200 text-[11px] font-mono text-slate-700 overflow-x-auto">
+                ros2 launch rosbridge_server rosbridge_websocket_launch.xml
+              </pre>
+            </div>
+          )}
 
           {/* Anti-Lockout Hardware Recovery */}
           <div className="mt-4 pt-3 border-t border-slate-100 space-y-2.5">
             <p className="text-xs font-medium text-slate-700">
               Anti-Lockout Recovery Controls
             </p>
-            <button
-              type="button"
-              onMouseDown={() => setBootButtonPressed(true)}
-              onMouseUp={() => setBootButtonPressed(false)}
-              onMouseLeave={() => setBootButtonPressed(false)}
-              className="w-full relative overflow-hidden inline-flex items-center justify-center gap-2 py-2 px-3 rounded border border-slate-300 bg-slate-50 hover:bg-slate-100 text-slate-800 text-xs font-medium transition-colors select-none"
-            >
-              <span
-                className="absolute inset-y-0 left-0 bg-rose-500/20 transition-none"
-                style={{ width: `${Math.round(snapshot.bootHoldProgress * 100)}%` }}
-              />
-              <ShieldAlert className="w-3.5 h-3.5 text-rose-600 relative z-10" />
-              <span className="relative z-10">
-                Hold GPIO 0 BOOT 3s to Factory Reset
-              </span>
-            </button>
+            {mode === 'simulation' && (
+              <button
+                type="button"
+                onMouseDown={() => setBootButtonPressed(true)}
+                onMouseUp={() => setBootButtonPressed(false)}
+                onMouseLeave={() => setBootButtonPressed(false)}
+                className="w-full relative overflow-hidden inline-flex items-center justify-center gap-2 py-2 px-3 rounded border border-slate-300 bg-slate-50 hover:bg-slate-100 text-slate-800 text-xs font-medium transition-colors select-none"
+              >
+                <span
+                  className="absolute inset-y-0 left-0 bg-rose-500/20 transition-none"
+                  style={{ width: `${Math.round(snapshot.bootHoldProgress * 100)}%` }}
+                />
+                <ShieldAlert className="w-3.5 h-3.5 text-rose-600 relative z-10" />
+                <span className="relative z-10">
+                  Hold GPIO 0 BOOT 3s to Factory Reset
+                </span>
+              </button>
+            )}
 
             <div className="flex gap-2">
               <input
@@ -203,13 +257,21 @@ export const RosConsolePanel: React.FC<{ snapshot: RosSnapshot }> = ({
               />
               <button
                 type="button"
-                disabled={snapshot.agentState === 'AGENT_CONNECTED'}
+                disabled={
+                  mode === 'simulation'
+                    ? snapshot.agentState === 'AGENT_CONNECTED'
+                    : realityStore.webSerialState !== 'connected'
+                }
                 onClick={() => {
-                  sendSerialRecoveryCommand(recoveryInput);
+                  dispatchSerialRecovery(recoveryInput);
                   setForceTick((t) => t + 1);
                 }}
                 className="px-3 py-1.5 rounded border border-slate-200 bg-white text-xs font-medium text-slate-700 hover:bg-slate-50 disabled:opacity-45 disabled:cursor-not-allowed whitespace-nowrap shrink-0"
-                title="Only active when micro-ROS agent is disconnected"
+                title={
+                  mode === 'simulation'
+                    ? 'Active when simulated micro-ROS agent is disconnected'
+                    : 'Sends plain-text recovery line over connected USB Web Serial'
+                }
               >
                 Send UART Text
               </button>
@@ -273,7 +335,7 @@ export const RosConsolePanel: React.FC<{ snapshot: RosSnapshot }> = ({
               ROS 2 Topic Publisher (/esp32s3_car_node)
             </h3>
             <span className="text-xs text-slate-500 font-mono">
-              ROS 2 Jazzy · XRCE-DDS
+              {mode === 'simulation' ? 'Simulation Bus' : 'ROSBridge WS'} · ROS 2 Jazzy
             </span>
           </div>
 
@@ -324,7 +386,9 @@ export const RosConsolePanel: React.FC<{ snapshot: RosSnapshot }> = ({
             />
             <div className="flex items-center justify-between">
               <span className="text-xs text-slate-500">
-                Dispatches directly into firmware subscription callback
+                {mode === 'simulation'
+                  ? 'Dispatches into simulated firmware subscription callback'
+                  : 'Publishes over ROSBridge WebSocket to real ESP32-S3 node'}
               </span>
               <button
                 type="submit"
@@ -349,7 +413,11 @@ export const RosConsolePanel: React.FC<{ snapshot: RosSnapshot }> = ({
             <button
               type="button"
               onClick={() => {
-                rosSim.logs.length = 0;
+                if (mode === 'simulation') {
+                  rosSim.logs.length = 0;
+                } else {
+                  realityStore.logs.length = 0;
+                }
                 setForceTick((t) => t + 1);
               }}
               className="text-xs text-slate-500 hover:text-slate-900"

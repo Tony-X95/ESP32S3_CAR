@@ -17,10 +17,16 @@ import {
   wifiConnect,
   wifiDisconnect,
 } from '../sim/rosComm';
+import {
+  dispatchConfigApply,
+  dispatchRosTopic,
+  type RuntimeMode,
+} from '../sim/runtime';
 
-export const ConfigAndPinoutPanel: React.FC<{ onConfigChange: () => void }> = ({
-  onConfigChange,
-}) => {
+export const ConfigAndPinoutPanel: React.FC<{
+  mode: RuntimeMode;
+  onConfigChange: () => void;
+}> = ({ mode, onConfigChange }) => {
   const [statusMessage, setStatusMessage] = useState<string | null>(null);
   const [rawCommand, setRawCommand] = useState(
     '{"kp":1.2,"ki":1.8,"kd":0.05,"key_rpm":80}'
@@ -44,8 +50,7 @@ export const ConfigAndPinoutPanel: React.FC<{ onConfigChange: () => void }> = ({
   };
 
   const applyField = (name: string, val: string) => {
-    configApply(`${name}=${val}`);
-    publishConfigInfo();
+    dispatchConfigApply(`${name}=${val}`);
     onConfigChange();
   };
 
@@ -58,60 +63,81 @@ export const ConfigAndPinoutPanel: React.FC<{ onConfigChange: () => void }> = ({
       agent_port: Number(agentPort),
       transport,
     });
-    const { result } = configApply(cmd);
-    if (result.wifiChanged) {
-      if (gConfig.wifiSsid.length > 0) {
-        wifiConnect(gConfig.wifiSsid, gConfig.wifiPassword);
-      } else {
-        wifiDisconnect();
+    if (mode === 'simulation') {
+      const { result } = configApply(cmd);
+      if (result.wifiChanged) {
+        if (gConfig.wifiSsid.length > 0) {
+          wifiConnect(gConfig.wifiSsid, gConfig.wifiPassword);
+        } else {
+          wifiDisconnect();
+        }
       }
+      publishConfigInfo();
+      publishWifiStatus();
+      setStatusMessage('Applied Wi-Fi & transport configuration');
+    } else {
+      configApply(cmd);
+      dispatchRosTopic('/wifi_set', cmd);
+      setStatusMessage('Published Wi-Fi & transport update to /wifi_set');
     }
-    publishConfigInfo();
-    publishWifiStatus();
     onConfigChange();
-    setStatusMessage('Applied Wi-Fi & transport configuration');
   };
 
   const handleSaveNvs = () => {
-    configSave();
-    setStatusMessage('Saved RobotConfig to browser NVS ("car_cfg")');
+    if (mode === 'simulation') {
+      configSave();
+      setStatusMessage('Saved RobotConfig to browser NVS ("car_cfg")');
+    } else {
+      dispatchRosTopic('/config_set', 'save');
+      setStatusMessage('Sent "save" command to ESP32-S3 /config_set');
+    }
     onConfigChange();
   };
 
   const handleLoadNvs = () => {
-    const ok = configLoad();
-    syncNetworkInputsFromConfig();
-    publishConfigInfo();
-    publishWifiStatus();
+    if (mode === 'simulation') {
+      const ok = configLoad();
+      syncNetworkInputsFromConfig();
+      publishConfigInfo();
+      publishWifiStatus();
+      setStatusMessage(
+        ok
+          ? 'Loaded RobotConfig from browser NVS ("car_cfg")'
+          : 'No saved NVS record found in "car_cfg"'
+      );
+    } else {
+      dispatchRosTopic('/config_set', 'load');
+      setStatusMessage('Sent "load" command to ESP32-S3 /config_set');
+    }
     onConfigChange();
-    setStatusMessage(
-      ok
-        ? 'Loaded RobotConfig from browser NVS ("car_cfg")'
-        : 'No saved NVS record found in "car_cfg"'
-    );
   };
 
   const handleReset = () => {
-    configReset();
-    syncNetworkInputsFromConfig();
-    wifiDisconnect();
-    publishConfigInfo();
-    publishWifiStatus();
+    if (mode === 'simulation') {
+      configReset();
+      syncNetworkInputsFromConfig();
+      wifiDisconnect();
+      publishConfigInfo();
+      publishWifiStatus();
+      setStatusMessage('Reset all parameters to firmware defaults');
+    } else {
+      dispatchRosTopic('/config_set', 'reset');
+      setStatusMessage('Sent "reset" command to ESP32-S3 /config_set');
+    }
     onConfigChange();
-    setStatusMessage('Reset all parameters to firmware defaults');
   };
 
   const handleRawApply = (e: React.FormEvent) => {
     e.preventDefault();
-    const { changed } = configApply(rawCommand);
+    const changed = dispatchConfigApply(rawCommand);
     syncNetworkInputsFromConfig();
-    publishConfigInfo();
-    publishWifiStatus();
     onConfigChange();
     setStatusMessage(
-      changed
-        ? 'Applied configApply() command'
-        : 'Executed configApply() command (no parameter mutations)'
+      mode === 'simulation'
+        ? changed
+          ? 'Applied configApply() command'
+          : 'Executed configApply() command (no parameter mutations)'
+        : 'Published raw command to ESP32-S3 /config_set'
     );
   };
 
@@ -194,9 +220,72 @@ export const ConfigAndPinoutPanel: React.FC<{ onConfigChange: () => void }> = ({
               <h4 className="text-sm font-semibold text-slate-900 mb-3">
                 {grp.title}
               </h4>
+
+              {grp.key === 'kinematics' && (
+                <div className="mb-3.5 p-2.5 rounded border border-slate-200 bg-slate-50">
+                  <div className="flex items-center justify-between gap-2 mb-2">
+                    <span className="text-xs font-medium text-slate-800">
+                      Mecanum Wheel Layout (Top View)
+                    </span>
+                    <span className="text-[11px] font-mono text-slate-500">
+                      mecanum={gConfig.latSign > 0 ? 'o_top' : 'x_top'}
+                    </span>
+                  </div>
+                  <div className="grid grid-cols-2 gap-2">
+                    <button
+                      type="button"
+                      onClick={() => {
+                        applyField('mecanum', 'o_top');
+                        setStatusMessage(
+                          'Switched to O-Top / X-Ground (Top: FL=/, FR=\\, RL=\\, RR=/)'
+                        );
+                      }}
+                      className={`px-2.5 py-1.5 rounded border text-left transition-colors ${
+                        gConfig.latSign > 0
+                          ? 'bg-slate-900 border-slate-900 text-white'
+                          : 'bg-white border-slate-200 text-slate-700 hover:bg-slate-100'
+                      }`}
+                    >
+                      <div className="text-xs font-semibold">O-Top / X-Ground</div>
+                      <div
+                        className={`text-[10px] font-mono ${
+                          gConfig.latSign > 0 ? 'text-slate-300' : 'text-slate-500'
+                        }`}
+                      >
+                        Top: FL=/ FR=\ RL=\ RR=/
+                      </div>
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => {
+                        applyField('mecanum', 'x_top');
+                        setStatusMessage(
+                          'Switched to X-Top / O-Ground (Top: FL=\\, FR=/, RL=/, RR=\\)'
+                        );
+                      }}
+                      className={`px-2.5 py-1.5 rounded border text-left transition-colors ${
+                        gConfig.latSign < 0
+                          ? 'bg-slate-900 border-slate-900 text-white'
+                          : 'bg-white border-slate-200 text-slate-700 hover:bg-slate-100'
+                      }`}
+                    >
+                      <div className="text-xs font-semibold">X-Top / O-Ground</div>
+                      <div
+                        className={`text-[10px] font-mono ${
+                          gConfig.latSign < 0 ? 'text-slate-300' : 'text-slate-500'
+                        }`}
+                      >
+                        Top: FL=\ FR=/ RL=/ RR=\
+                      </div>
+                    </button>
+                  </div>
+                </div>
+              )}
+
               <div className="space-y-3">
                 {fields.map((f) => {
                   const currentVal = gConfig[f.prop] as number;
+                  const isSignField = f.name === 'lat_sign' || f.name === 'yaw_sign';
                   return (
                     <div
                       key={f.name}
@@ -209,15 +298,42 @@ export const ConfigAndPinoutPanel: React.FC<{ onConfigChange: () => void }> = ({
                         </div>
                       </div>
                       <div className="col-span-4">
-                        <input
-                          type="number"
-                          min={f.minVal}
-                          max={f.maxVal}
-                          step={f.step}
-                          value={currentVal}
-                          onChange={(e) => applyField(f.name, e.target.value)}
-                          className="w-full px-2.5 py-1.5 font-mono tabular-nums border border-slate-200 rounded bg-slate-50 focus:outline-none focus:border-cyan-600"
-                        />
+                        {isSignField ? (
+                          <div className="grid grid-cols-2 gap-1">
+                            <button
+                              type="button"
+                              onClick={() => applyField(f.name, '-1')}
+                              className={`py-1.5 rounded border font-mono text-xs transition-colors ${
+                                currentVal < 0
+                                  ? 'bg-slate-900 border-slate-900 text-white'
+                                  : 'bg-slate-50 border-slate-200 text-slate-700 hover:bg-slate-100'
+                              }`}
+                            >
+                              -1
+                            </button>
+                            <button
+                              type="button"
+                              onClick={() => applyField(f.name, '1')}
+                              className={`py-1.5 rounded border font-mono text-xs transition-colors ${
+                                currentVal > 0
+                                  ? 'bg-slate-900 border-slate-900 text-white'
+                                  : 'bg-slate-50 border-slate-200 text-slate-700 hover:bg-slate-100'
+                              }`}
+                            >
+                              +1
+                            </button>
+                          </div>
+                        ) : (
+                          <input
+                            type="number"
+                            min={f.minVal}
+                            max={f.maxVal}
+                            step={f.step}
+                            value={currentVal}
+                            onChange={(e) => applyField(f.name, e.target.value)}
+                            className="w-full px-2.5 py-1.5 font-mono tabular-nums border border-slate-200 rounded bg-slate-50 focus:outline-none focus:border-cyan-600"
+                          />
+                        )}
                       </div>
                       <div className="col-span-3 text-right font-mono text-slate-500">
                         {f.unit || '—'}
