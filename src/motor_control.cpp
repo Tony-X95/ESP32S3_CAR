@@ -51,7 +51,7 @@ void Motor::update(float dt) {
     interrupts();
     long dp = cur - lastPulses;
     lastPulses = cur;
-    if (inv) dp = -dp;
+    if (inv != encInv) dp = -dp;
 
     float raw = (dp / gConfig.pulsesPerRev) / dt * 60.0f;
     float alpha = gConfig.rpmFilterAlpha;
@@ -69,7 +69,7 @@ float Motor::dist() {
     noInterrupts();
     long p = pulses;
     interrupts();
-    if (inv) p = -p;
+    if (inv != encInv) p = -p;
     return (p / gConfig.pulsesPerRev) * gConfig.wheelCircum;
 }
 
@@ -273,7 +273,19 @@ void parseCmd(String cmd) {
 }
 
 // ==================== 5. 初始化与周期更新 ====================
+static void syncMotorPolarity() {
+    mFL.inv = (gConfig.invFl != 0);
+    mFR.inv = (gConfig.invFr != 0);
+    mRL.inv = (gConfig.invRl != 0);
+    mRR.inv = (gConfig.invRr != 0);
+    mFL.encInv = (gConfig.encFl != 0);
+    mFR.encInv = (gConfig.encFr != 0);
+    mRL.encInv = (gConfig.encRl != 0);
+    mRR.encInv = (gConfig.encRr != 0);
+}
+
 void motorInit() {
+    syncMotorPolarity();
     mFL.begin(); mFR.begin(); mRL.begin(); mRR.begin();
     attachInterrupt(digitalPinToInterrupt(mFL.encA), isrFL, RISING);
     attachInterrupt(digitalPinToInterrupt(mFR.encA), isrFR, RISING);
@@ -287,6 +299,7 @@ void motorUpdate() {
     if (now - tPid >= gConfig.pidIntervalMs) {
         float dt = (now - tPid) / 1000.0f;
         tPid = now;
+        syncMotorPolarity();
         if (taskActive) {
             updateMove();
         } else if (yawHoldActive) {

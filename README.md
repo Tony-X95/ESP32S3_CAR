@@ -109,8 +109,10 @@ All parameters can be read on `/config_info` and modified live via `/config_set`
 | `radius` | `robot_radius` | `0.18` | `0.01 .. 2.0` | Effective turning radius $L_x + L_y$ (m) for `angular.z` |
 | `lat_sign` | `lateral_sign` | `1` | `-1` / `1` | Lateral kinematics sign (`1`: Top-O / Ground-X `FL=/ FR=\ RL=\ RR=/`; `-1`: Top-X / Ground-O `FL=\ FR=/ RL=/ RR=\`) |
 | `yaw_sign` | `turn_sign` | `1` | `-1` / `1` | Angular rotation torque direction (`1` for Top-O / Ground-X; `-1` for Top-X / Ground-O when $L_y > L_x$) |
-| `yaw_kp` | `heading_kp` | `1.5` | `0.0 .. 20.0` | Closed-loop encoder heading-hold gain during translation & displacement moves (`0` = off) |
+| `yaw_kp` | `heading_kp` | `0.0` | `0.0 .. 20.0` | Closed-loop encoder heading-hold gain during translation & displacement moves (`0` = off; enable e.g. `1.5` after verifying all 4 encoders) |
 | `mecanum` | `wheel_layout` | `"o_top"` | `"o_top"` / `"x_top"` | Preset alias (`"o_top"`/`"x_ground"` sets `lat_sign=1, yaw_sign=1`; `"x_top"`/`"o_ground"` sets `lat_sign=-1, yaw_sign=-1`) |
+| `inv_fl`..`inv_rr` | `fl_inv`..`rr_inv` | `0,1,1,1` | `0` / `1` | Per-wheel motor + encoder polarity inversion (runtime tunable, saved to NVS) |
+| `enc_fl`..`enc_rr` | `fl_enc_inv`..`rr_enc_inv` | `0,0,0,0` | `0` / `1` | Per-wheel encoder-only direction flip relative to motor drive |
 | `kp` / `ki` / `kd` | — | `1.2` / `1.8` / `0.05` | `0 .. 100` | PID gains |
 | `alpha` | `rpm_filter_alpha` | `0.25` | `0.01 .. 1.0` | Low-pass filter coefficient on raw RPM |
 | `i_lim` | `integral_limit` | `130.0` | `0 .. 1000` | PID integral anti-windup clamp |

@@ -25,7 +25,8 @@ export class Motor {
   readonly pwm: number;
   readonly encA: number;
   readonly encB: number;
-  readonly inv: boolean;
+  inv: boolean;
+  encInv = false;
 
   targetRPM = 0;
   currentRPM = 0;
@@ -117,7 +118,7 @@ export class Motor {
     const cur = this.pulses;
     let dp = cur - this.lastPulses;
     this.lastPulses = cur;
-    if (this.inv) dp = -dp;
+    if (this.inv !== this.encInv) dp = -dp;
 
     const raw = (dp / gConfig.pulsesPerRev) / dt * 60;
     const alpha = gConfig.rpmFilterAlpha;
@@ -137,7 +138,7 @@ export class Motor {
 
   dist(): number {
     let p = this.pulses;
-    if (this.inv) p = -p;
+    if (this.inv !== this.encInv) p = -p;
     return (p / gConfig.pulsesPerRev) * gConfig.wheelCircum;
   }
 
@@ -488,7 +489,19 @@ function integratePose(dt: number): void {
   }
 }
 
+function syncMotorPolarity(): void {
+  mFL.inv = gConfig.invFl !== 0;
+  mFR.inv = gConfig.invFr !== 0;
+  mRL.inv = gConfig.invRl !== 0;
+  mRR.inv = gConfig.invRr !== 0;
+  mFL.encInv = gConfig.encFl !== 0;
+  mFR.encInv = gConfig.encFr !== 0;
+  mRL.encInv = gConfig.encRl !== 0;
+  mRR.encInv = gConfig.encRr !== 0;
+}
+
 export function motorInit(nowMs: number): void {
+  syncMotorPolarity();
   simStartMs = nowMs;
   tPid = nowMs;
   prevDistFL = 0;
@@ -519,6 +532,7 @@ export function motorUpdate(nowMs: number): boolean {
   if (nowMs - tPid >= gConfig.pidIntervalMs) {
     const dt = (nowMs - tPid) / 1000;
     tPid = nowMs;
+    syncMotorPolarity();
     if (taskState.taskActive) {
       updateMove();
     } else if (yawHoldActive) {

@@ -39,6 +39,14 @@ const ConfigField CONFIG_FIELDS[] = {
     {"lat_sign",  "lateral_sign",     "lat_sign",  FIELD_INT,   &gConfig.latSign,             -1.0f,   1.0f},
     {"yaw_sign",  "turn_sign",        "yaw_sign",  FIELD_INT,   &gConfig.yawSign,             -1.0f,   1.0f},
     {"yaw_kp",    "heading_kp",       "yaw_kp",    FIELD_FLOAT, &gConfig.yawKp,               0.0f,    20.0f},
+    {"inv_fl",    "fl_inv",           "inv_fl",    FIELD_INT,   &gConfig.invFl,               0.0f,    1.0f},
+    {"inv_fr",    "fr_inv",           "inv_fr",    FIELD_INT,   &gConfig.invFr,               0.0f,    1.0f},
+    {"inv_rl",    "rl_inv",           "inv_rl",    FIELD_INT,   &gConfig.invRl,               0.0f,    1.0f},
+    {"inv_rr",    "rr_inv",           "inv_rr",    FIELD_INT,   &gConfig.invRr,               0.0f,    1.0f},
+    {"enc_fl",    "fl_enc_inv",       "enc_fl",    FIELD_INT,   &gConfig.encFl,               0.0f,    1.0f},
+    {"enc_fr",    "fr_enc_inv",       "enc_fr",    FIELD_INT,   &gConfig.encFr,               0.0f,    1.0f},
+    {"enc_rl",    "rl_enc_inv",       "enc_rl",    FIELD_INT,   &gConfig.encRl,               0.0f,    1.0f},
+    {"enc_rr",    "rr_enc_inv",       "enc_rr",    FIELD_INT,   &gConfig.encRr,               0.0f,    1.0f},
     {"kp",        "kp",               "kp",        FIELD_FLOAT, &gConfig.kp,                  0.0f,    100.0f},
     {"ki",        "ki",               "ki",        FIELD_FLOAT, &gConfig.ki,                  0.0f,    100.0f},
     {"kd",        "kd",               "kd",        FIELD_FLOAT, &gConfig.kd,                  0.0f,    100.0f},
@@ -59,6 +67,14 @@ void syncDerived() {
     }
     gConfig.latSign = (gConfig.latSign < 0) ? -1 : 1;
     gConfig.yawSign = (gConfig.yawSign < 0) ? -1 : 1;
+    gConfig.invFl = gConfig.invFl ? 1 : 0;
+    gConfig.invFr = gConfig.invFr ? 1 : 0;
+    gConfig.invRl = gConfig.invRl ? 1 : 0;
+    gConfig.invRr = gConfig.invRr ? 1 : 0;
+    gConfig.encFl = gConfig.encFl ? 1 : 0;
+    gConfig.encFr = gConfig.encFr ? 1 : 0;
+    gConfig.encRl = gConfig.encRl ? 1 : 0;
+    gConfig.encRr = gConfig.encRr ? 1 : 0;
 }
 
 void setDefaults() {
@@ -74,7 +90,16 @@ void setDefaults() {
     // 默认按“俯视O型 / 触地X型”麦轮装配（俯视: FL=/, FR=\, RL=\, RR=/）
     gConfig.latSign = 1;
     gConfig.yawSign = 1;
-    gConfig.yawKp = 1.5f;
+    gConfig.yawKp = 0.0f;
+
+    gConfig.invFl = 0;
+    gConfig.invFr = 1;
+    gConfig.invRl = 1;
+    gConfig.invRr = 1;
+    gConfig.encFl = 0;
+    gConfig.encFr = 0;
+    gConfig.encRl = 0;
+    gConfig.encRr = 0;
 
     gConfig.kp = 1.2f;
     gConfig.ki = 1.8f;
@@ -494,6 +519,8 @@ size_t configToJson(char *buf, size_t bufSize) {
         "{\"ppr\":%.1f,\"deadzone\":%d,\"pid_ms\":%lu,\"max_rpm\":%.1f,\"key_rpm\":%.1f,"
         "\"wheel_d\":%.4f,\"lat_scale\":%.3f,\"radius\":%.3f,"
         "\"lat_sign\":%d,\"yaw_sign\":%d,\"yaw_kp\":%.2f,\"mecanum\":\"%s\","
+        "\"inv_fl\":%d,\"inv_fr\":%d,\"inv_rl\":%d,\"inv_rr\":%d,"
+        "\"enc_fl\":%d,\"enc_fr\":%d,\"enc_rl\":%d,\"enc_rr\":%d,"
         "\"kp\":%.3f,\"ki\":%.3f,\"kd\":%.3f,\"alpha\":%.2f,\"i_lim\":%.1f,"
         "\"info_ms\":%lu,\"status_ms\":%lu,\"cfg_ms\":%lu,\"wifi_ms\":%lu,"
         "\"ssid\":\"%s\",\"has_pwd\":%s,\"agent_ip\":\"%s\",\"agent_port\":%u,\"transport\":\"%s\"}",
@@ -509,6 +536,14 @@ size_t configToJson(char *buf, size_t bufSize) {
         gConfig.yawSign,
         gConfig.yawKp,
         (gConfig.latSign < 0) ? "x_top" : "o_top",
+        gConfig.invFl,
+        gConfig.invFr,
+        gConfig.invRl,
+        gConfig.invRr,
+        gConfig.encFl,
+        gConfig.encFr,
+        gConfig.encRl,
+        gConfig.encRr,
         gConfig.kp,
         gConfig.ki,
         gConfig.kd,

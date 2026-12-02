@@ -283,7 +283,12 @@ export const ConfigAndPinoutPanel: React.FC<{
               )}
 
               <div className="space-y-3">
-                {fields.map((f) => {
+                {fields
+                  .filter(
+                    (f) =>
+                      !f.name.startsWith('inv_') && !f.name.startsWith('enc_')
+                  )
+                  .map((f) => {
                   const currentVal = gConfig[f.prop] as number;
                   const isSignField = f.name === 'lat_sign' || f.name === 'yaw_sign';
                   return (
@@ -490,23 +495,83 @@ export const ConfigAndPinoutPanel: React.FC<{
                 <th className="py-2 px-3 font-medium">PWM</th>
                 <th className="py-2 px-3 font-medium">ENC_A (ISR)</th>
                 <th className="py-2 px-3 font-medium">ENC_B</th>
-                <th className="py-2 pl-3 font-medium text-right">Inverted</th>
+                <th className="py-2 px-3 font-medium text-center">Motor + Enc Inv</th>
+                <th className="py-2 pl-3 font-medium text-right">Enc-Only Flip</th>
               </tr>
             </thead>
             <tbody>
-              {MOTOR_PINOUTS.map((p) => (
-                <tr key={p.id} className="border-b border-slate-100 text-slate-800">
-                  <td className="py-2 pr-4 font-semibold text-slate-900">{p.label}</td>
-                  <td className="py-2 px-3">GPIO {p.in1}</td>
-                  <td className="py-2 px-3">GPIO {p.in2}</td>
-                  <td className="py-2 px-3">GPIO {p.pwm}</td>
-                  <td className="py-2 px-3">GPIO {p.encA}</td>
-                  <td className="py-2 px-3">GPIO {p.encB}</td>
-                  <td className="py-2 pl-3 text-right">
-                    {p.inv ? 'true' : 'false'}
-                  </td>
-                </tr>
-              ))}
+              {MOTOR_PINOUTS.map((p) => {
+                const invKey = `inv_${p.id.toLowerCase()}` as
+                  | 'inv_fl'
+                  | 'inv_fr'
+                  | 'inv_rl'
+                  | 'inv_rr';
+                const encKey = `enc_${p.id.toLowerCase()}` as
+                  | 'enc_fl'
+                  | 'enc_fr'
+                  | 'enc_rl'
+                  | 'enc_rr';
+                const invProp =
+                  p.id === 'FL'
+                    ? 'invFl'
+                    : p.id === 'FR'
+                      ? 'invFr'
+                      : p.id === 'RL'
+                        ? 'invRl'
+                        : 'invRr';
+                const encProp =
+                  p.id === 'FL'
+                    ? 'encFl'
+                    : p.id === 'FR'
+                      ? 'encFr'
+                      : p.id === 'RL'
+                        ? 'encRl'
+                        : 'encRr';
+                const invOn = gConfig[invProp] !== 0;
+                const encOn = gConfig[encProp] !== 0;
+                return (
+                  <tr key={p.id} className="border-b border-slate-100 text-slate-800">
+                    <td className="py-2 pr-4 font-semibold text-slate-900">{p.label}</td>
+                    <td className="py-2 px-3">GPIO {p.in1}</td>
+                    <td className="py-2 px-3">GPIO {p.in2}</td>
+                    <td className="py-2 px-3">GPIO {p.pwm}</td>
+                    <td className="py-2 px-3">GPIO {p.encA}</td>
+                    <td className="py-2 px-3">GPIO {p.encB}</td>
+                    <td className="py-2 px-3 text-center">
+                      <button
+                        type="button"
+                        onClick={() => {
+                          applyField(invKey, invOn ? '0' : '1');
+                          setStatusMessage(`Set ${invKey}=${invOn ? 0 : 1}`);
+                        }}
+                        className={`px-2.5 py-1 rounded border text-[11px] transition-colors ${
+                          invOn
+                            ? 'bg-slate-900 border-slate-900 text-white'
+                            : 'bg-slate-50 border-slate-200 text-slate-700 hover:bg-slate-100'
+                        }`}
+                      >
+                        {invKey}={invOn ? '1 (true)' : '0 (false)'}
+                      </button>
+                    </td>
+                    <td className="py-2 pl-3 text-right">
+                      <button
+                        type="button"
+                        onClick={() => {
+                          applyField(encKey, encOn ? '0' : '1');
+                          setStatusMessage(`Set ${encKey}=${encOn ? 0 : 1}`);
+                        }}
+                        className={`px-2.5 py-1 rounded border text-[11px] transition-colors ${
+                          encOn
+                            ? 'bg-amber-600 border-amber-600 text-white'
+                            : 'bg-slate-50 border-slate-200 text-slate-700 hover:bg-slate-100'
+                        }`}
+                      >
+                        {encKey}={encOn ? '1 (flip)' : '0 (norm)'}
+                      </button>
+                    </td>
+                  </tr>
+                );
+              })}
             </tbody>
           </table>
         </div>

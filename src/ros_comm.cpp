@@ -191,12 +191,12 @@ std_msgs__msg__String wifiStatusMsg;
 
 float wheelCmdBuf[8] = {0};
 char motorCmdBuf[128] = {0};
-char configSetBuf[320] = {0};
+char configSetBuf[512] = {0};
 char wifiSetBuf[256] = {0};
 
 float motorInfoBuf[12] = {0};
 char motorStatusBuf[128] = {0};
-char configInfoBuf[512] = {0};
+char configInfoBuf[640] = {0};
 char wifiStatusBuf[320] = {0};
 
 void initMessageBuffers() {

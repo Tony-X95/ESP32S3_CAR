@@ -7,6 +7,7 @@
 struct Motor {
     int in1, in2, pwm, encA, encB;
     bool inv;
+    bool encInv = false;
     float targetRPM = 0, currentRPM = 0, error = 0, lastError = 0, integral = 0;
     volatile long pulses = 0;
     long lastPulses = 0;

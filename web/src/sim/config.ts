@@ -11,9 +11,19 @@ export interface RobotConfig {
   wheelCircum: number; // Derived: Math.PI * wheelDiameter
   lateralScale: number;
   robotRadius: number;
-  latSign: number; // +1: X-ground (O-top), -1: O-ground (X-top)
+  latSign: number; // +1: O-top (X-ground), -1: X-top (O-ground)
   yawSign: number; // +1 or -1: turning torque sign
   yawKp: number; // Heading-hold closed-loop gain (0 = off)
+
+  // Per-wheel motor & encoder polarity (0 = normal, 1 = inverted)
+  invFl: number;
+  invFr: number;
+  invRl: number;
+  invRr: number;
+  encFl: number;
+  encFr: number;
+  encRl: number;
+  encRr: number;
 
   // PID parameters
   kp: number;
@@ -68,6 +78,14 @@ type NumericConfigMap = {
   lat_sign: 'latSign';
   yaw_sign: 'yawSign';
   yaw_kp: 'yawKp';
+  inv_fl: 'invFl';
+  inv_fr: 'invFr';
+  inv_rl: 'invRl';
+  inv_rr: 'invRr';
+  enc_fl: 'encFl';
+  enc_fr: 'encFr';
+  enc_rl: 'encRl';
+  enc_rr: 'encRr';
   kp: 'kp';
   ki: 'ki';
   kd: 'kd';
@@ -228,6 +246,110 @@ export const CONFIG_FIELDS: Array<
     description: 'Closed-loop yaw drift suppression gain (0 = off)',
   },
   {
+    name: 'inv_fl',
+    alias: 'fl_inv',
+    prop: 'invFl',
+    label: 'FL Motor Polarity',
+    unit: '0/1',
+    group: 'encoder',
+    type: 'int',
+    minVal: 0,
+    maxVal: 1,
+    step: 1,
+    description: 'Invert Front-Left motor & encoder polarity',
+  },
+  {
+    name: 'inv_fr',
+    alias: 'fr_inv',
+    prop: 'invFr',
+    label: 'FR Motor Polarity',
+    unit: '0/1',
+    group: 'encoder',
+    type: 'int',
+    minVal: 0,
+    maxVal: 1,
+    step: 1,
+    description: 'Invert Front-Right motor & encoder polarity',
+  },
+  {
+    name: 'inv_rl',
+    alias: 'rl_inv',
+    prop: 'invRl',
+    label: 'RL Motor Polarity',
+    unit: '0/1',
+    group: 'encoder',
+    type: 'int',
+    minVal: 0,
+    maxVal: 1,
+    step: 1,
+    description: 'Invert Rear-Left motor & encoder polarity',
+  },
+  {
+    name: 'inv_rr',
+    alias: 'rr_inv',
+    prop: 'invRr',
+    label: 'RR Motor Polarity',
+    unit: '0/1',
+    group: 'encoder',
+    type: 'int',
+    minVal: 0,
+    maxVal: 1,
+    step: 1,
+    description: 'Invert Rear-Right motor & encoder polarity',
+  },
+  {
+    name: 'enc_fl',
+    alias: 'fl_enc_inv',
+    prop: 'encFl',
+    label: 'FL Encoder Flip',
+    unit: '0/1',
+    group: 'encoder',
+    type: 'int',
+    minVal: 0,
+    maxVal: 1,
+    step: 1,
+    description: 'Flip Front-Left encoder direction only',
+  },
+  {
+    name: 'enc_fr',
+    alias: 'fr_enc_inv',
+    prop: 'encFr',
+    label: 'FR Encoder Flip',
+    unit: '0/1',
+    group: 'encoder',
+    type: 'int',
+    minVal: 0,
+    maxVal: 1,
+    step: 1,
+    description: 'Flip Front-Right encoder direction only',
+  },
+  {
+    name: 'enc_rl',
+    alias: 'rl_enc_inv',
+    prop: 'encRl',
+    label: 'RL Encoder Flip',
+    unit: '0/1',
+    group: 'encoder',
+    type: 'int',
+    minVal: 0,
+    maxVal: 1,
+    step: 1,
+    description: 'Flip Rear-Left encoder direction only',
+  },
+  {
+    name: 'enc_rr',
+    alias: 'rr_enc_inv',
+    prop: 'encRr',
+    label: 'RR Encoder Flip',
+    unit: '0/1',
+    group: 'encoder',
+    type: 'int',
+    minVal: 0,
+    maxVal: 1,
+    step: 1,
+    description: 'Flip Rear-Right encoder direction only',
+  },
+  {
     name: 'kp',
     alias: 'kp',
     prop: 'kp',
@@ -375,7 +497,16 @@ export function createDefaultConfig(): RobotConfig {
     robotRadius: 0.18,
     latSign: 1,
     yawSign: 1,
-    yawKp: 1.5,
+    yawKp: 0.0,
+
+    invFl: 0,
+    invFr: 1,
+    invRl: 1,
+    invRr: 1,
+    encFl: 0,
+    encFr: 0,
+    encRl: 0,
+    encRr: 0,
 
     kp: 1.2,
     ki: 1.8,
@@ -404,6 +535,14 @@ export function syncDerived(cfg: RobotConfig): RobotConfig {
   }
   cfg.latSign = cfg.latSign < 0 ? -1 : 1;
   cfg.yawSign = cfg.yawSign < 0 ? -1 : 1;
+  cfg.invFl = cfg.invFl ? 1 : 0;
+  cfg.invFr = cfg.invFr ? 1 : 0;
+  cfg.invRl = cfg.invRl ? 1 : 0;
+  cfg.invRr = cfg.invRr ? 1 : 0;
+  cfg.encFl = cfg.encFl ? 1 : 0;
+  cfg.encFr = cfg.encFr ? 1 : 0;
+  cfg.encRl = cfg.encRl ? 1 : 0;
+  cfg.encRr = cfg.encRr ? 1 : 0;
   return cfg;
 }
 
@@ -749,6 +888,14 @@ export function configToJson(): string {
     yaw_sign: gConfig.yawSign,
     yaw_kp: Number(gConfig.yawKp.toFixed(2)),
     mecanum: gConfig.latSign < 0 ? 'x_top' : 'o_top',
+    inv_fl: gConfig.invFl,
+    inv_fr: gConfig.invFr,
+    inv_rl: gConfig.invRl,
+    inv_rr: gConfig.invRr,
+    enc_fl: gConfig.encFl,
+    enc_fr: gConfig.encFr,
+    enc_rl: gConfig.encRl,
+    enc_rr: gConfig.encRr,
     kp: Number(gConfig.kp.toFixed(3)),
     ki: Number(gConfig.ki.toFixed(3)),
     kd: Number(gConfig.kd.toFixed(3)),
