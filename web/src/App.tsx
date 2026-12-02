@@ -1,10 +1,18 @@
 import React, { useEffect, useState } from 'react';
-import { Cpu, OctagonX, Radio, Usb, Wifi } from 'lucide-react';
+import {
+  Activity,
+  Gamepad2,
+  OctagonX,
+  PanelLeft,
+  Radio,
+  SlidersHorizontal,
+} from 'lucide-react';
 import { ConfigAndPinoutPanel } from './components/ConfigAndPinoutPanel';
 import { DriveControlPanel } from './components/DriveControlPanel';
 import { MecanumArena } from './components/MecanumArena';
 import { PidTelemetryChart } from './components/PidTelemetryChart';
 import { RosConsolePanel } from './components/RosConsolePanel';
+import { SystemSidebarDrawer } from './components/SystemSidebarDrawer';
 import { configInit, gConfig } from './sim/config';
 import { motorInit, motorUpdate, stopAll } from './sim/motorControl';
 import { realityStore } from './sim/realityBridge';
@@ -40,6 +48,7 @@ export const App: React.FC = () => {
   const [rosBridgeInput, setRosBridgeInput] = useState(
     realityStore.rosBridgeUrl
   );
+  const [sidebarOpen, setSidebarOpen] = useState(false);
 
   useEffect(() => {
     if (!bootInitialized) {
@@ -90,11 +99,36 @@ export const App: React.FC = () => {
     setTick((t) => t + 1);
   };
 
-  const tabs: Array<{ id: TabId; label: string }> = [
-    { id: 'arena', label: 'Arena & Drive' },
-    { id: 'pid', label: 'PID & Kinematics' },
-    { id: 'ros', label: 'ROS 2 Topics' },
-    { id: 'config', label: 'Config & Pinout' },
+  const tabs: Array<{
+    id: TabId;
+    label: string;
+    mobileLabel: string;
+    icon: React.ReactNode;
+  }> = [
+    {
+      id: 'arena',
+      label: 'Arena & Drive',
+      mobileLabel: 'Drive',
+      icon: <Gamepad2 className="w-5 h-5" />,
+    },
+    {
+      id: 'pid',
+      label: 'PID & Kinematics',
+      mobileLabel: 'PID',
+      icon: <Activity className="w-5 h-5" />,
+    },
+    {
+      id: 'ros',
+      label: 'ROS 2 Topics',
+      mobileLabel: 'ROS Bus',
+      icon: <Radio className="w-5 h-5" />,
+    },
+    {
+      id: 'config',
+      label: 'Config & Pinout',
+      mobileLabel: 'Config',
+      icon: <SlidersHorizontal className="w-5 h-5" />,
+    },
   ];
 
   const activePose = getActivePose();
@@ -103,22 +137,38 @@ export const App: React.FC = () => {
   const netSpeed = Math.hypot(activePose.vx, activePose.vy);
 
   return (
-    <div className="min-h-screen flex flex-col bg-slate-50 text-slate-900">
-      {/* Three-Zone Top Bar */}
-      <header className="sticky top-0 z-30 bg-white border-b border-slate-200">
-        <div className="max-w-[1440px] mx-auto px-6 h-14 flex items-center justify-between gap-8">
-          <a
-            href="#top"
-            onClick={(e) => {
-              e.preventDefault();
-              setActiveTab('arena');
-            }}
-            className="text-base font-bold tracking-tight text-slate-900 whitespace-nowrap shrink-0"
-          >
-            ESP32-S3 Mecanum Console
-          </a>
+    <div className="min-h-screen flex flex-col text-slate-100">
+      {/* Compact Three-Zone Top App Bar (48px mobile / 56px desktop) */}
+      <header className="sticky top-0 z-30 h-12 sm:h-14 bg-[#070B14]/92 backdrop-blur-md border-b border-slate-800/90">
+        <div className="max-w-[1440px] mx-auto px-2.5 sm:px-6 h-full flex items-center justify-between gap-2 sm:gap-8">
+          <div className="flex items-center gap-2 sm:gap-3 min-w-0 shrink-0">
+            <button
+              type="button"
+              onClick={() => setSidebarOpen(true)}
+              aria-label="Open system mode and hardware sidebar"
+              className={`inline-flex items-center gap-1.5 min-h-[36px] sm:min-h-[40px] px-2.5 py-1 rounded-xl border text-xs font-mono font-semibold transition-colors whitespace-nowrap shrink-0 ${
+                mode === 'reality'
+                  ? 'border-cyan-500/50 bg-cyan-500/15 text-cyan-200 hover:bg-cyan-500/25'
+                  : 'border-slate-700/80 bg-[#0A101D] text-slate-200 hover:border-cyan-500/40 hover:text-cyan-200'
+              }`}
+            >
+              <PanelLeft className="w-4 h-4 text-cyan-400" />
+              <span>{mode === 'reality' ? 'REAL' : 'SIM'}</span>
+            </button>
 
-          <nav className="flex items-center gap-6 overflow-x-auto">
+            <a
+              href="#top"
+              onClick={(e) => {
+                e.preventDefault();
+                setActiveTab('arena');
+              }}
+              className="font-display text-xs sm:text-base font-bold tracking-wider text-slate-100 whitespace-nowrap shrink-0"
+            >
+              ESP32-S3 MECANUM
+            </a>
+          </div>
+
+          <nav className="hidden md:flex items-center gap-6 overflow-x-auto">
             {tabs.map((tab) => {
               const active = activeTab === tab.id;
               return (
@@ -128,8 +178,8 @@ export const App: React.FC = () => {
                   onClick={() => setActiveTab(tab.id)}
                   className={`py-4 text-sm font-medium border-b-2 transition-colors whitespace-nowrap shrink-0 ${
                     active
-                      ? 'border-cyan-600 text-slate-900'
-                      : 'border-transparent text-slate-500 hover:text-slate-900'
+                      ? 'border-cyan-400 text-cyan-200'
+                      : 'border-transparent text-slate-400 hover:text-slate-100'
                   }`}
                 >
                   {tab.label}
@@ -141,278 +191,64 @@ export const App: React.FC = () => {
           <button
             type="button"
             onClick={() => {
+              try {
+                if (typeof navigator !== 'undefined' && 'vibrate' in navigator) {
+                  navigator.vibrate([20, 20, 20]);
+                }
+              } catch {
+                // ignore
+              }
               dispatchStopAll();
               setTick((t) => t + 1);
             }}
-            className="inline-flex items-center gap-1.5 px-4 py-2 rounded-md bg-rose-600 hover:bg-rose-700 text-white text-xs font-semibold transition-colors whitespace-nowrap shrink-0"
+            className="inline-flex items-center gap-1.5 min-h-[36px] sm:min-h-[40px] px-3 sm:px-4 py-1.5 rounded-xl bg-rose-600 hover:bg-rose-500 text-white text-xs font-semibold transition-colors whitespace-nowrap shrink-0 shadow-[0_0_16px_rgba(244,63,94,0.3)] active:scale-[0.97]"
           >
-            <OctagonX className="w-3.5 h-3.5" />
-            Stop Motors
+            <OctagonX className="w-3.5 h-3.5 sm:w-4 sm:h-4" />
+            <span>Stop Motors</span>
           </button>
         </div>
       </header>
 
-      {/* Main Workspace */}
-      <main className="flex-1 max-w-[1440px] w-full mx-auto px-6 py-5 flex flex-col gap-4">
-        {/* Mode, Transport & Telemetry Ribbon */}
-        <div className="bg-white border border-slate-200 rounded-lg px-4 py-2.5 flex flex-wrap items-center justify-between gap-4 text-xs">
-          <div className="flex flex-wrap items-center gap-3">
-            {/* Simulation / Reality Switch */}
-            <div
-              className="inline-flex items-center p-0.5 bg-slate-100 border border-slate-200 rounded-md"
-              role="group"
-              aria-label="Runtime mode"
-            >
-              <button
-                type="button"
-                onClick={() => handleModeSwitch('simulation')}
-                className={`inline-flex items-center gap-1.5 px-2.5 py-1 rounded text-xs font-medium transition-colors whitespace-nowrap shrink-0 ${
-                  mode === 'simulation'
-                    ? 'bg-slate-900 text-white shadow-xs'
-                    : 'text-slate-600 hover:text-slate-900'
-                }`}
-              >
-                <Cpu className="w-3.5 h-3.5" />
-                Simulation
-              </button>
-              <button
-                type="button"
-                onClick={() => handleModeSwitch('reality')}
-                className={`inline-flex items-center gap-1.5 px-2.5 py-1 rounded text-xs font-medium transition-colors whitespace-nowrap shrink-0 ${
-                  mode === 'reality'
-                    ? 'bg-cyan-600 text-white shadow-xs'
-                    : 'text-slate-600 hover:text-slate-900'
-                }`}
-              >
-                <Radio className="w-3.5 h-3.5" />
-                Reality
-              </button>
-            </div>
-
-            {/* Direct Serial / Wi-Fi Transport Switch */}
-            <div
-              className="inline-flex items-center p-0.5 bg-slate-100 border border-slate-200 rounded-md"
-              role="group"
-              aria-label="micro-ROS transport"
-            >
-              <button
-                type="button"
-                onClick={() => handleTransportSwitch('serial')}
-                className={`inline-flex items-center gap-1.5 px-2.5 py-1 rounded text-xs font-medium transition-colors whitespace-nowrap shrink-0 ${
-                  transport === 'serial'
-                    ? 'bg-white text-slate-900 shadow-xs'
-                    : 'text-slate-600 hover:text-slate-900'
-                }`}
-              >
-                <Usb className="w-3.5 h-3.5" />
-                Serial
-              </button>
-              <button
-                type="button"
-                onClick={() => handleTransportSwitch('wifi')}
-                className={`inline-flex items-center gap-1.5 px-2.5 py-1 rounded text-xs font-medium transition-colors whitespace-nowrap shrink-0 ${
-                  transport === 'wifi'
-                    ? 'bg-white text-slate-900 shadow-xs'
-                    : 'text-slate-600 hover:text-slate-900'
-                }`}
-              >
-                <Wifi className="w-3.5 h-3.5" />
-                Wi-Fi
-              </button>
-            </div>
-
-            <span aria-hidden="true" className="text-slate-300">
-              |
-            </span>
-
-            <span className="font-mono text-slate-600">
-              Agent:{' '}
-              <strong
-                className={
-                  rosSnap.agentState === 'AGENT_CONNECTED'
-                    ? 'text-emerald-700'
-                    : 'text-amber-700'
-                }
-              >
-                {rosSnap.agentState}
-              </strong>
-            </span>
-            <span aria-hidden="true" className="text-slate-300">
-              ·
-            </span>
-            <span className="font-mono text-slate-600">
-              Active:{' '}
-              <strong className="text-slate-900">
-                {rosSnap.activeWifiTransport ? 'wifi (UDP)' : 'serial (115200)'}
-              </strong>
-            </span>
-            <span aria-hidden="true" className="text-slate-300">
-              ·
-            </span>
-            <span className="font-mono text-slate-600">
-              Wi-Fi: <strong className="text-slate-900">{rosSnap.wifiStatus}</strong>
-            </span>
-          </div>
-
-          <div className="flex items-center gap-5 font-mono tabular-nums text-slate-700">
-            <span>
-              |v| = <strong className="text-slate-900">{netSpeed.toFixed(2)}</strong> m/s
-            </span>
-            <span>
-              ω = <strong className="text-slate-900">{activePose.omega.toFixed(2)}</strong> rad/s
-            </span>
-            <span>
-              Task: <strong className="text-slate-900">{activeTask.taskActive ? 'ACTIVE' : 'IDLE'}</strong>
-            </span>
-          </div>
-        </div>
-
-        {/* Reality Hardware Connection Bar (shown only in Reality mode) */}
-        {mode === 'reality' && (
-          <div className="bg-white border border-cyan-200 rounded-lg px-4 py-3 flex flex-wrap items-center justify-between gap-4 text-xs">
-            <div className="flex flex-wrap items-center gap-3">
-              <span className="font-semibold text-slate-900">
-                Reality Hardware Link
-              </span>
-              <div className="flex items-center gap-1.5">
-                <input
-                  type="text"
-                  value={rosBridgeInput}
-                  onChange={(e) => setRosBridgeInput(e.target.value)}
-                  placeholder="ws://localhost:9090"
-                  className="w-52 px-2.5 py-1.5 font-mono text-xs border border-slate-200 rounded bg-slate-50 focus:outline-none focus:border-cyan-600"
-                />
-                {realityStore.rosBridgeState === 'connected' ||
-                realityStore.rosBridgeState === 'connecting' ? (
-                  <button
-                    type="button"
-                    onClick={() => {
-                      realityStore.disconnectRosBridge();
-                      setRosSnap(getActiveRosSnapshot());
-                    }}
-                    className="px-3 py-1.5 rounded border border-slate-300 bg-white hover:bg-slate-50 text-slate-800 font-medium whitespace-nowrap shrink-0"
-                  >
-                    Disconnect WS
-                  </button>
-                ) : (
-                  <button
-                    type="button"
-                    onClick={() => {
-                      realityStore.connectRosBridge(rosBridgeInput);
-                      setRosSnap(getActiveRosSnapshot());
-                    }}
-                    className="px-3 py-1.5 rounded bg-cyan-600 hover:bg-cyan-700 text-white font-medium whitespace-nowrap shrink-0"
-                  >
-                    Connect ROSBridge WS
-                  </button>
-                )}
-              </div>
-
-              <span className="font-mono text-slate-500">
-                WS:{' '}
-                <strong
-                  className={
-                    realityStore.rosBridgeState === 'connected'
-                      ? 'text-emerald-700'
-                      : realityStore.rosBridgeState === 'error'
-                        ? 'text-rose-700'
-                        : 'text-slate-700'
-                  }
-                >
-                  {realityStore.rosBridgeState}
-                </strong>
-              </span>
-            </div>
-
-            <div className="flex flex-wrap items-center gap-2">
-              {realityStore.webSerialState === 'connected' ? (
-                <>
-                  <button
-                    type="button"
-                    onClick={() => void realityStore.sendWebSerialLine('serial')}
-                    className="px-2.5 py-1.5 rounded border border-slate-200 bg-slate-50 hover:bg-slate-100 text-slate-700 font-mono whitespace-nowrap shrink-0"
-                  >
-                    UART: serial
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() => void realityStore.sendWebSerialLine('reset')}
-                    className="px-2.5 py-1.5 rounded border border-rose-200 bg-rose-50 hover:bg-rose-100 text-rose-700 font-mono whitespace-nowrap shrink-0"
-                  >
-                    UART: reset
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() => {
-                      void realityStore.disconnectWebSerial();
-                      setRosSnap(getActiveRosSnapshot());
-                    }}
-                    className="px-3 py-1.5 rounded border border-slate-300 bg-white hover:bg-slate-50 text-slate-800 font-medium whitespace-nowrap shrink-0"
-                  >
-                    Close USB Serial
-                  </button>
-                </>
-              ) : (
-                <button
-                  type="button"
-                  disabled={!realityStore.webSerialSupported}
-                  onClick={() => {
-                    void realityStore.connectWebSerial(115200);
-                  }}
-                  title={
-                    realityStore.webSerialSupported
-                      ? 'Open USB CDC serial port at 115200 baud'
-                      : 'Web Serial requires Chrome/Edge over HTTPS or localhost'
-                  }
-                  className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded border border-slate-300 bg-white hover:bg-slate-50 text-slate-800 font-medium disabled:opacity-50 disabled:cursor-not-allowed whitespace-nowrap shrink-0"
-                >
-                  <Usb className="w-3.5 h-3.5" />
-                  {realityStore.webSerialSupported
-                    ? 'Connect USB Serial (115200)'
-                    : 'Web Serial Unavailable'}
-                </button>
-              )}
-            </div>
-          </div>
-        )}
-
+      {/* Main Workspace (pb-20 clears mobile bottom dock) */}
+      <main className="flex-1 max-w-[1440px] w-full mx-auto px-2.5 sm:px-6 py-2.5 sm:py-5 pb-20 md:pb-6 flex flex-col gap-2.5 sm:gap-4">
         {/* Active View */}
         {activeTab === 'arena' && (
-          <div className="grid grid-cols-1 lg:grid-cols-12 gap-4 items-start">
-            <div className="lg:col-span-4">
+          <div className="grid grid-cols-1 lg:grid-cols-12 gap-2.5 sm:gap-4 items-start">
+            {/* On mobile (<lg), DriveControlPanel moves directly below Arena + 4-Wheel Micro-Strip */}
+            <div className="order-2 lg:order-1 lg:col-span-4">
               <DriveControlPanel
                 mode={mode}
                 agentConnected={rosSnap.agentState === 'AGENT_CONNECTED'}
               />
             </div>
 
-            <div className="lg:col-span-8 flex flex-col gap-4">
-              <div className="h-[520px]">
+            <div className="order-1 lg:order-2 lg:col-span-8 flex flex-col gap-2 sm:gap-4">
+              <div className="h-[235px] sm:h-[360px] lg:h-[520px]">
                 <MecanumArena onPoseReset={() => setTick((t) => t + 1)} />
               </div>
 
-              {/* 4-Wheel Telemetry Strip */}
-              <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
+              {/* 4-Wheel Telemetry Strip: 1 compact row on mobile, rich cards on sm+ */}
+              <div className="grid grid-cols-4 gap-1.5 sm:gap-3">
                 {activeMotors.map((m) => (
                   <div
                     key={m.id}
-                    className="bg-white border border-slate-200 rounded-lg p-3"
+                    className="hud-panel rounded-lg sm:rounded-xl px-2 py-1.5 sm:p-3"
                   >
-                    <div className="flex items-center justify-between text-xs text-slate-500 mb-1">
-                      <span className="font-mono font-semibold text-slate-900">
+                    <div className="flex items-center justify-between text-[10px] sm:text-[11px] text-slate-400">
+                      <span className="font-mono font-semibold text-cyan-300">
                         m{m.id}
                       </span>
-                      <span className="font-mono tabular-nums">
+                      <span className="hidden sm:inline font-mono tabular-nums">
                         {mode === 'simulation' ? `PWM ${m.pwmDuty}` : 'LIVE'}
                       </span>
                     </div>
-                    <div className="text-xl font-mono font-semibold tabular-nums text-slate-900">
-                      {m.currentRPM.toFixed(1)}
-                      <span className="text-xs font-normal text-slate-400 ml-1">
+                    <div className="text-sm sm:text-xl font-mono font-semibold tabular-nums text-slate-100 leading-tight">
+                      {m.currentRPM.toFixed(0)}
+                      <span className="hidden sm:inline text-[11px] font-normal text-slate-400 ml-1">
                         RPM
                       </span>
                     </div>
-                    <div className="mt-1 flex items-center justify-between text-[11px] font-mono tabular-nums text-slate-500">
+                    <div className="hidden sm:flex mt-1 items-center justify-between text-[11px] font-mono tabular-nums text-slate-400">
                       <span>Tgt: {m.targetRPM.toFixed(1)}</span>
                       <span>{m.dist().toFixed(2)}m</span>
                     </div>
@@ -426,28 +262,28 @@ export const App: React.FC = () => {
         {activeTab === 'pid' && (
           <div className="space-y-4">
             <PidTelemetryChart tick={tick} />
-            <div className="bg-white border border-slate-200 rounded-lg p-4 grid grid-cols-2 sm:grid-cols-4 gap-4 text-xs">
+            <div className="hud-panel rounded-2xl p-4 grid grid-cols-2 sm:grid-cols-4 gap-4 text-xs">
               <div>
-                <span className="text-slate-500 block">Wheel Diameter</span>
-                <span className="font-mono font-semibold tabular-nums text-slate-900">
+                <span className="text-slate-400 block">Wheel Diameter</span>
+                <span className="font-mono font-semibold tabular-nums text-slate-100">
                   {gConfig.wheelDiameter.toFixed(3)} m (C={gConfig.wheelCircum.toFixed(4)} m)
                 </span>
               </div>
               <div>
-                <span className="text-slate-500 block">Robot Radius (Lx+Ly)</span>
-                <span className="font-mono font-semibold tabular-nums text-slate-900">
+                <span className="text-slate-400 block">Robot Radius (Lx+Ly)</span>
+                <span className="font-mono font-semibold tabular-nums text-slate-100">
                   {gConfig.robotRadius.toFixed(3)} m
                 </span>
               </div>
               <div>
-                <span className="text-slate-500 block">Lateral Slip Scale</span>
-                <span className="font-mono font-semibold tabular-nums text-slate-900">
+                <span className="text-slate-400 block">Lateral Slip Scale</span>
+                <span className="font-mono font-semibold tabular-nums text-slate-100">
                   {gConfig.lateralScale.toFixed(2)}×
                 </span>
               </div>
               <div>
-                <span className="text-slate-500 block">Encoder Resolution</span>
-                <span className="font-mono font-semibold tabular-nums text-slate-900">
+                <span className="text-slate-400 block">Encoder Resolution</span>
+                <span className="font-mono font-semibold tabular-nums text-slate-100">
                   {gConfig.pulsesPerRev.toFixed(0)} PPR · Deadzone {gConfig.pwmDeadzone}
                 </span>
               </div>
@@ -475,6 +311,53 @@ export const App: React.FC = () => {
           />
         )}
       </main>
+
+      {/* Mobile Bottom Thumb-Zone Navigation Dock */}
+      <nav
+        aria-label="Mobile workspace navigation"
+        className="md:hidden fixed bottom-0 left-0 right-0 z-40 h-16 pb-[env(safe-area-inset-bottom)] bg-[#070B14]/94 backdrop-blur-md border-t border-cyan-500/20 grid grid-cols-4 items-center"
+      >
+        {tabs.map((tab) => {
+          const active = activeTab === tab.id;
+          return (
+            <button
+              key={tab.id}
+              type="button"
+              onClick={() => setActiveTab(tab.id)}
+              className={`relative h-full flex flex-col items-center justify-center gap-1 transition-colors whitespace-nowrap shrink-0 ${
+                active
+                  ? 'text-cyan-300'
+                  : 'text-slate-400 hover:text-slate-200'
+              }`}
+            >
+              {active && (
+                <span className="absolute top-0 left-3 right-3 h-0.5 bg-cyan-400 rounded-full" />
+              )}
+              {tab.icon}
+              <span className="text-[10px] font-medium tracking-tight">
+                {tab.mobileLabel}
+              </span>
+            </button>
+          );
+        })}
+      </nav>
+
+      {/* Slide-out System Mode, Transport & Reality Hardware Sidebar */}
+      <SystemSidebarDrawer
+        open={sidebarOpen}
+        onClose={() => setSidebarOpen(false)}
+        mode={mode}
+        transport={transport}
+        rosSnap={rosSnap}
+        rosBridgeInput={rosBridgeInput}
+        onRosBridgeInputChange={setRosBridgeInput}
+        onModeSwitch={handleModeSwitch}
+        onTransportSwitch={handleTransportSwitch}
+        onSyncSnapshot={setRosSnap}
+        netSpeed={netSpeed}
+        omega={activePose.omega}
+        taskActive={activeTask.taskActive}
+      />
     </div>
   );
 };

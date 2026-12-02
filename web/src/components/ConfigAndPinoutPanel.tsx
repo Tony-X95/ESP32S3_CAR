@@ -32,7 +32,6 @@ export const ConfigAndPinoutPanel: React.FC<{
     '{"kp":1.2,"ki":1.8,"kd":0.05,"key_rpm":80}'
   );
 
-  // Local controlled state for network fields
   const [ssid, setSsid] = useState(gConfig.wifiSsid);
   const [pwd, setPwd] = useState(gConfig.wifiPassword);
   const [agentIp, setAgentIp] = useState(gConfig.agentIp);
@@ -154,45 +153,45 @@ export const ConfigAndPinoutPanel: React.FC<{
   return (
     <div className="space-y-4">
       {/* Top NVS Persistence & Raw Parser Bar */}
-      <div className="bg-white border border-slate-200 rounded-lg p-4 flex flex-wrap items-center justify-between gap-4">
+      <div className="hud-panel hud-reticle rounded-2xl p-4 flex flex-col lg:flex-row lg:items-center justify-between gap-4">
         <div>
-          <h3 className="text-sm font-semibold text-slate-900">
+          <h3 className="font-display text-sm font-bold tracking-wide text-slate-100">
             Runtime NVS Configuration (car_cfg)
           </h3>
-          <p className="text-xs text-slate-500">
+          <p className="text-xs text-slate-400">
             {hasSavedNvsConfig()
-              ? 'NVS flash store present in localStorage · Changes apply immediately'
-              : 'Using firmware defaults · Save to persist across reloads'}
+              ? 'NVS flash store active · Changes dispatch immediately'
+              : 'Using firmware defaults · Save to persist across reboots'}
           </p>
           {statusMessage && (
-            <p className="mt-1 text-xs font-mono text-cyan-700">{statusMessage}</p>
+            <p className="mt-1.5 text-xs font-mono text-cyan-300">{statusMessage}</p>
           )}
         </div>
 
-        <div className="flex flex-wrap items-center gap-2">
+        <div className="grid grid-cols-2 sm:flex sm:flex-wrap items-center gap-2">
           <button
             type="button"
             onClick={handleSaveNvs}
-            className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded bg-slate-900 hover:bg-slate-800 text-white text-xs font-medium transition-colors whitespace-nowrap shrink-0"
+            className="inline-flex items-center justify-center gap-1.5 min-h-[42px] px-3.5 py-2 rounded-xl bg-cyan-500 hover:bg-cyan-400 text-slate-950 text-xs font-semibold transition-colors whitespace-nowrap shrink-0"
           >
             <Save className="w-3.5 h-3.5" />
-            Save to NVS
+            <span>Save NVS</span>
           </button>
           <button
             type="button"
             onClick={handleLoadNvs}
-            className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded border border-slate-200 bg-white hover:bg-slate-50 text-slate-700 text-xs font-medium transition-colors whitespace-nowrap shrink-0"
+            className="inline-flex items-center justify-center gap-1.5 min-h-[42px] px-3.5 py-2 rounded-xl border border-slate-700 bg-[#080E1A] hover:border-cyan-500/40 text-slate-200 text-xs font-medium transition-colors whitespace-nowrap shrink-0"
           >
             <Upload className="w-3.5 h-3.5" />
-            Load NVS
+            <span>Load NVS</span>
           </button>
           <button
             type="button"
             onClick={handleReset}
-            className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded border border-slate-200 bg-white hover:bg-slate-50 text-slate-700 text-xs font-medium transition-colors whitespace-nowrap shrink-0"
+            className="inline-flex items-center justify-center gap-1.5 min-h-[42px] px-3.5 py-2 rounded-xl border border-slate-700 bg-[#080E1A] hover:border-rose-500/40 text-slate-200 text-xs font-medium transition-colors whitespace-nowrap shrink-0"
           >
             <RotateCcw className="w-3.5 h-3.5" />
-            Reset Defaults
+            <span>Reset</span>
           </button>
           <button
             type="button"
@@ -200,10 +199,10 @@ export const ConfigAndPinoutPanel: React.FC<{
               navigator.clipboard?.writeText(configToJson());
               setStatusMessage('Copied configToJson() output to clipboard');
             }}
-            className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded border border-slate-200 bg-slate-50 hover:bg-slate-100 text-slate-700 text-xs font-medium transition-colors whitespace-nowrap shrink-0"
+            className="inline-flex items-center justify-center gap-1.5 min-h-[42px] px-3.5 py-2 rounded-xl border border-slate-700 bg-[#080E1A] hover:border-cyan-500/40 text-slate-200 text-xs font-medium transition-colors whitespace-nowrap shrink-0"
           >
             <Download className="w-3.5 h-3.5" />
-            Copy JSON
+            <span>Copy JSON</span>
           </button>
         </div>
       </div>
@@ -215,16 +214,16 @@ export const ConfigAndPinoutPanel: React.FC<{
           return (
             <section
               key={grp.key}
-              className="bg-white border border-slate-200 rounded-lg p-4"
+              className="hud-panel rounded-2xl p-4"
             >
-              <h4 className="text-sm font-semibold text-slate-900 mb-3">
+              <h4 className="font-display text-sm font-bold tracking-wide text-slate-100 mb-3">
                 {grp.title}
               </h4>
 
               {grp.key === 'kinematics' && (
-                <div className="mb-3.5 p-2.5 rounded border border-slate-200 bg-slate-50">
-                  <div className="flex items-center justify-between gap-2 mb-2">
-                    <span className="text-xs font-medium text-slate-800">
+                <div className="mb-4 p-3 rounded-xl border border-slate-800 bg-[#070B14]">
+                  <div className="flex flex-wrap items-center justify-between gap-2 mb-2.5">
+                    <span className="text-xs font-medium text-slate-200">
                       Mecanum Wheel Layout (Top View)
                     </span>
                     <button
@@ -237,12 +236,12 @@ export const ConfigAndPinoutPanel: React.FC<{
                           `Applied ${gConfig.topView} recommended signs (lat_sign=${recLat}, yaw_sign=1)`
                         );
                       }}
-                      className="text-[11px] font-mono text-cyan-700 hover:text-cyan-800 underline underline-offset-2"
+                      className="text-[11px] font-mono text-cyan-300 hover:text-cyan-200 underline underline-offset-2 min-h-[32px]"
                     >
                       Apply Recommended Signs
                     </button>
                   </div>
-                  <div className="grid grid-cols-2 gap-2">
+                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
                     <button
                       type="button"
                       onClick={() => {
@@ -251,16 +250,16 @@ export const ConfigAndPinoutPanel: React.FC<{
                           'Top View set to O-Top / X-Ground (Top: FL=/, FR=\\, RL=\\, RR=/)'
                         );
                       }}
-                      className={`px-2.5 py-1.5 rounded border text-left transition-colors ${
+                      className={`min-h-[52px] px-3 py-2 rounded-xl border text-left transition-colors ${
                         gConfig.topView === 'o_top'
-                          ? 'bg-slate-900 border-slate-900 text-white'
-                          : 'bg-white border-slate-200 text-slate-700 hover:bg-slate-100'
+                          ? 'bg-cyan-500/20 border-cyan-400 text-cyan-100'
+                          : 'bg-[#0A101E] border-slate-800 text-slate-300 hover:border-slate-700'
                       }`}
                     >
                       <div className="text-xs font-semibold">O-Top / X-Ground</div>
                       <div
                         className={`text-[10px] font-mono ${
-                          gConfig.topView === 'o_top' ? 'text-slate-300' : 'text-slate-500'
+                          gConfig.topView === 'o_top' ? 'text-cyan-300' : 'text-slate-500'
                         }`}
                       >
                         Top: FL=/ FR=\ RL=\ RR=/
@@ -274,16 +273,16 @@ export const ConfigAndPinoutPanel: React.FC<{
                           'Top View set to X-Top / O-Ground (Top: FL=\\, FR=/, RL=/, RR=\\)'
                         );
                       }}
-                      className={`px-2.5 py-1.5 rounded border text-left transition-colors ${
+                      className={`min-h-[52px] px-3 py-2 rounded-xl border text-left transition-colors ${
                         gConfig.topView === 'x_top'
-                          ? 'bg-slate-900 border-slate-900 text-white'
-                          : 'bg-white border-slate-200 text-slate-700 hover:bg-slate-100'
+                          ? 'bg-cyan-500/20 border-cyan-400 text-cyan-100'
+                          : 'bg-[#0A101E] border-slate-800 text-slate-300 hover:border-slate-700'
                       }`}
                     >
                       <div className="text-xs font-semibold">X-Top / O-Ground</div>
                       <div
                         className={`text-[10px] font-mono ${
-                          gConfig.topView === 'x_top' ? 'text-slate-300' : 'text-slate-500'
+                          gConfig.topView === 'x_top' ? 'text-cyan-300' : 'text-slate-500'
                         }`}
                       >
                         Top: FL=\ FR=/ RL=/ RR=\
@@ -300,63 +299,63 @@ export const ConfigAndPinoutPanel: React.FC<{
                       !f.name.startsWith('inv_') && !f.name.startsWith('enc_')
                   )
                   .map((f) => {
-                  const currentVal = gConfig[f.prop] as number;
-                  const isSignField = f.name === 'lat_sign' || f.name === 'yaw_sign';
-                  return (
-                    <div
-                      key={f.name}
-                      className="grid grid-cols-12 items-center gap-2 text-xs"
-                    >
-                      <div className="col-span-5">
-                        <div className="font-medium text-slate-800">{f.label}</div>
-                        <div className="text-[11px] font-mono text-slate-400">
-                          {f.name} ({f.minVal}..{f.maxVal})
+                    const currentVal = gConfig[f.prop] as number;
+                    const isSignField = f.name === 'lat_sign' || f.name === 'yaw_sign';
+                    return (
+                      <div
+                        key={f.name}
+                        className="grid grid-cols-12 items-center gap-2 text-xs"
+                      >
+                        <div className="col-span-5">
+                          <div className="font-medium text-slate-200">{f.label}</div>
+                          <div className="text-[11px] font-mono text-slate-500">
+                            {f.name} ({f.minVal}..{f.maxVal})
+                          </div>
+                        </div>
+                        <div className="col-span-5 sm:col-span-4">
+                          {isSignField ? (
+                            <div className="grid grid-cols-2 gap-1.5">
+                              <button
+                                type="button"
+                                onClick={() => applyField(f.name, '-1')}
+                                className={`min-h-[42px] py-1.5 rounded-lg border font-mono text-xs transition-colors ${
+                                  currentVal < 0
+                                    ? 'bg-cyan-500 border-cyan-300 text-slate-950 font-bold'
+                                    : 'bg-[#070B14] border-slate-800 text-slate-300 hover:border-slate-700'
+                                }`}
+                              >
+                                -1
+                              </button>
+                              <button
+                                type="button"
+                                onClick={() => applyField(f.name, '1')}
+                                className={`min-h-[42px] py-1.5 rounded-lg border font-mono text-xs transition-colors ${
+                                  currentVal > 0
+                                    ? 'bg-cyan-500 border-cyan-300 text-slate-950 font-bold'
+                                    : 'bg-[#070B14] border-slate-800 text-slate-300 hover:border-slate-700'
+                                }`}
+                              >
+                                +1
+                              </button>
+                            </div>
+                          ) : (
+                            <input
+                              type="number"
+                              min={f.minVal}
+                              max={f.maxVal}
+                              step={f.step}
+                              value={currentVal}
+                              onChange={(e) => applyField(f.name, e.target.value)}
+                              className="w-full min-h-[42px] px-2.5 py-1.5 font-mono tabular-nums border border-slate-800 rounded-lg bg-[#070B14] text-slate-100 focus:outline-none focus:border-cyan-400"
+                            />
+                          )}
+                        </div>
+                        <div className="col-span-2 sm:col-span-3 text-right font-mono text-slate-400">
+                          {f.unit || '—'}
                         </div>
                       </div>
-                      <div className="col-span-4">
-                        {isSignField ? (
-                          <div className="grid grid-cols-2 gap-1">
-                            <button
-                              type="button"
-                              onClick={() => applyField(f.name, '-1')}
-                              className={`py-1.5 rounded border font-mono text-xs transition-colors ${
-                                currentVal < 0
-                                  ? 'bg-slate-900 border-slate-900 text-white'
-                                  : 'bg-slate-50 border-slate-200 text-slate-700 hover:bg-slate-100'
-                              }`}
-                            >
-                              -1
-                            </button>
-                            <button
-                              type="button"
-                              onClick={() => applyField(f.name, '1')}
-                              className={`py-1.5 rounded border font-mono text-xs transition-colors ${
-                                currentVal > 0
-                                  ? 'bg-slate-900 border-slate-900 text-white'
-                                  : 'bg-slate-50 border-slate-200 text-slate-700 hover:bg-slate-100'
-                              }`}
-                            >
-                              +1
-                            </button>
-                          </div>
-                        ) : (
-                          <input
-                            type="number"
-                            min={f.minVal}
-                            max={f.maxVal}
-                            step={f.step}
-                            value={currentVal}
-                            onChange={(e) => applyField(f.name, e.target.value)}
-                            className="w-full px-2.5 py-1.5 font-mono tabular-nums border border-slate-200 rounded bg-slate-50 focus:outline-none focus:border-cyan-600"
-                          />
-                        )}
-                      </div>
-                      <div className="col-span-3 text-right font-mono text-slate-500">
-                        {f.unit || '—'}
-                      </div>
-                    </div>
-                  );
-                })}
+                    );
+                  })}
               </div>
             </section>
           );
@@ -365,66 +364,66 @@ export const ConfigAndPinoutPanel: React.FC<{
 
       {/* Wi-Fi & Transport + Quote-Aware Parser */}
       <div className="grid grid-cols-1 lg:grid-cols-2 gap-4">
-        <section className="bg-white border border-slate-200 rounded-lg p-4">
-          <h4 className="text-sm font-semibold text-slate-900 mb-3">
+        <section className="hud-panel rounded-2xl p-4">
+          <h4 className="font-display text-sm font-bold tracking-wide text-slate-100 mb-3">
             Wi-Fi STA & micro-ROS Transport
           </h4>
           <form onSubmit={applyNetworkSettings} className="space-y-3 text-xs">
-            <div className="grid grid-cols-2 gap-3">
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
               <label className="block">
-                <span className="text-slate-600 font-mono">ssid</span>
+                <span className="text-slate-400 font-mono">ssid</span>
                 <input
                   type="text"
                   maxLength={32}
                   value={ssid}
                   onChange={(e) => setSsid(e.target.value)}
                   placeholder="Wi-Fi SSID"
-                  className="mt-1 w-full px-2.5 py-1.5 font-mono border border-slate-200 rounded bg-slate-50 focus:outline-none focus:border-cyan-600"
+                  className="mt-1 w-full min-h-[42px] px-2.5 py-1.5 font-mono border border-slate-800 rounded-lg bg-[#070B14] text-slate-100 focus:outline-none focus:border-cyan-400"
                 />
               </label>
               <label className="block">
-                <span className="text-slate-600 font-mono">password</span>
+                <span className="text-slate-400 font-mono">password</span>
                 <input
                   type="password"
                   maxLength={64}
                   value={pwd}
                   onChange={(e) => setPwd(e.target.value)}
                   placeholder="Open if blank"
-                  className="mt-1 w-full px-2.5 py-1.5 font-mono border border-slate-200 rounded bg-slate-50 focus:outline-none focus:border-cyan-600"
+                  className="mt-1 w-full min-h-[42px] px-2.5 py-1.5 font-mono border border-slate-800 rounded-lg bg-[#070B14] text-slate-100 focus:outline-none focus:border-cyan-400"
                 />
               </label>
               <label className="block">
-                <span className="text-slate-600 font-mono">agent_ip</span>
+                <span className="text-slate-400 font-mono">agent_ip</span>
                 <input
                   type="text"
                   value={agentIp}
                   onChange={(e) => setAgentIp(e.target.value)}
-                  className="mt-1 w-full px-2.5 py-1.5 font-mono border border-slate-200 rounded bg-slate-50 focus:outline-none focus:border-cyan-600"
+                  className="mt-1 w-full min-h-[42px] px-2.5 py-1.5 font-mono border border-slate-800 rounded-lg bg-[#070B14] text-slate-100 focus:outline-none focus:border-cyan-400"
                 />
               </label>
               <label className="block">
-                <span className="text-slate-600 font-mono">agent_port</span>
+                <span className="text-slate-400 font-mono">agent_port</span>
                 <input
                   type="number"
                   min={1}
                   max={65535}
                   value={agentPort}
                   onChange={(e) => setAgentPort(e.target.value)}
-                  className="mt-1 w-full px-2.5 py-1.5 font-mono tabular-nums border border-slate-200 rounded bg-slate-50 focus:outline-none focus:border-cyan-600"
+                  className="mt-1 w-full min-h-[42px] px-2.5 py-1.5 font-mono tabular-nums border border-slate-800 rounded-lg bg-[#070B14] text-slate-100 focus:outline-none focus:border-cyan-400"
                 />
               </label>
             </div>
 
-            <div className="flex items-center justify-between pt-1">
+            <div className="flex flex-wrap items-center justify-between gap-2 pt-1">
               <div className="flex items-center gap-2">
-                <span className="text-slate-600 font-mono">transport:</span>
+                <span className="text-slate-400 font-mono">transport:</span>
                 <button
                   type="button"
                   onClick={() => setTransport('serial')}
-                  className={`px-2.5 py-1 rounded border font-mono ${
+                  className={`min-h-[38px] px-3 py-1 rounded-lg border font-mono ${
                     transport === 'serial'
-                      ? 'bg-slate-900 border-slate-900 text-white'
-                      : 'bg-slate-50 border-slate-200 text-slate-700'
+                      ? 'bg-cyan-500/20 border-cyan-400 text-cyan-200'
+                      : 'bg-[#070B14] border-slate-800 text-slate-400'
                   }`}
                 >
                   serial
@@ -432,10 +431,10 @@ export const ConfigAndPinoutPanel: React.FC<{
                 <button
                   type="button"
                   onClick={() => setTransport('wifi')}
-                  className={`px-2.5 py-1 rounded border font-mono ${
+                  className={`min-h-[38px] px-3 py-1 rounded-lg border font-mono ${
                     transport === 'wifi'
-                      ? 'bg-slate-900 border-slate-900 text-white'
-                      : 'bg-slate-50 border-slate-200 text-slate-700'
+                      ? 'bg-cyan-500/20 border-cyan-400 text-cyan-200'
+                      : 'bg-[#070B14] border-slate-800 text-slate-400'
                   }`}
                 >
                   wifi
@@ -443,7 +442,7 @@ export const ConfigAndPinoutPanel: React.FC<{
               </div>
               <button
                 type="submit"
-                className="px-4 py-1.5 rounded bg-cyan-600 hover:bg-cyan-700 text-white font-medium transition-colors"
+                className="min-h-[42px] px-4 py-2 rounded-xl bg-cyan-500 hover:bg-cyan-400 text-slate-950 font-semibold transition-colors whitespace-nowrap shrink-0"
               >
                 Apply Network
               </button>
@@ -451,11 +450,11 @@ export const ConfigAndPinoutPanel: React.FC<{
           </form>
         </section>
 
-        <section className="bg-white border border-slate-200 rounded-lg p-4">
-          <h4 className="text-sm font-semibold text-slate-900 mb-1">
+        <section className="hud-panel rounded-2xl p-4">
+          <h4 className="font-display text-sm font-bold tracking-wide text-slate-100 mb-1">
             Quote-Aware configApply() Parser
           </h4>
-          <p className="text-xs text-slate-500 mb-3">
+          <p className="text-xs text-slate-400 mb-3">
             Accepts JSON, key=value pairs, aliases (pulses_per_rev, use_wifi), or save/load/reset/get.
           </p>
           <form onSubmit={handleRawApply} className="space-y-2.5">
@@ -463,15 +462,15 @@ export const ConfigAndPinoutPanel: React.FC<{
               rows={3}
               value={rawCommand}
               onChange={(e) => setRawCommand(e.target.value)}
-              className="w-full p-2.5 text-xs font-mono border border-slate-200 rounded bg-slate-50 focus:outline-none focus:border-cyan-600"
+              className="w-full p-2.5 text-xs font-mono border border-slate-800 rounded-xl bg-[#070B14] text-slate-100 focus:outline-none focus:border-cyan-400"
             />
-            <div className="flex items-center justify-between">
-              <span className="text-[11px] font-mono text-slate-500">
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <span className="text-[11px] font-mono text-slate-400">
                 wheelCircum = {gConfig.wheelCircum.toFixed(4)} m
               </span>
               <button
                 type="submit"
-                className="px-4 py-1.5 rounded bg-slate-900 hover:bg-slate-800 text-white text-xs font-medium transition-colors"
+                className="min-h-[42px] px-4 py-2 rounded-xl border border-cyan-500/40 bg-cyan-500/10 hover:bg-cyan-500/20 text-cyan-200 text-xs font-semibold transition-colors whitespace-nowrap shrink-0"
               >
                 Run configApply()
               </button>
@@ -480,26 +479,104 @@ export const ConfigAndPinoutPanel: React.FC<{
         </section>
       </div>
 
-      {/* Hardware Pinout Table (from README.md & motor_control.cpp) */}
-      <section className="bg-white border border-slate-200 rounded-lg p-4">
-        <div className="flex items-center justify-between mb-3">
+      {/* Hardware Pinout Matrix */}
+      <section className="hud-panel rounded-2xl p-4">
+        <div className="flex flex-wrap items-center justify-between gap-2 mb-3">
           <div>
-            <h4 className="text-sm font-semibold text-slate-900">
-              ESP32-S3 DevKitC-1 Hardware Pinout Reference
+            <h4 className="font-display text-sm font-bold tracking-wide text-slate-100">
+              ESP32-S3 DevKitC-1 Hardware Pinout & Polarity
             </h4>
-            <p className="text-xs text-slate-500">
-              LEDC 1 kHz 8-bit PWM H-bridge channels · Quadrature RISING encoder ISRs · BOOT button GPIO 0
+            <p className="text-xs text-slate-400">
+              LEDC 1 kHz 8-bit PWM H-bridge channels · Quadrature RISING ISRs · BOOT GPIO 0
             </p>
           </div>
-          <span className="text-xs font-mono text-slate-500">
+          <span className="text-xs font-mono text-cyan-400">
             esp32-s3-devkitc-1
           </span>
         </div>
 
-        <div className="overflow-x-auto">
+        {/* Mobile Pinout Cards */}
+        <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 md:hidden font-mono tabular-nums text-xs">
+          {MOTOR_PINOUTS.map((p) => {
+            const invKey = `inv_${p.id.toLowerCase()}` as
+              | 'inv_fl'
+              | 'inv_fr'
+              | 'inv_rl'
+              | 'inv_rr';
+            const encKey = `enc_${p.id.toLowerCase()}` as
+              | 'enc_fl'
+              | 'enc_fr'
+              | 'enc_rl'
+              | 'enc_rr';
+            const invProp =
+              p.id === 'FL'
+                ? 'invFl'
+                : p.id === 'FR'
+                  ? 'invFr'
+                  : p.id === 'RL'
+                    ? 'invRl'
+                    : 'invRr';
+            const encProp =
+              p.id === 'FL'
+                ? 'encFl'
+                : p.id === 'FR'
+                  ? 'encFr'
+                  : p.id === 'RL'
+                    ? 'encRl'
+                    : 'encRr';
+            const invOn = gConfig[invProp] !== 0;
+            const encOn = gConfig[encProp] !== 0;
+            return (
+              <div
+                key={p.id}
+                className="rounded-xl border border-slate-800 bg-[#070B14] p-3 space-y-2.5"
+              >
+                <div className="flex items-center justify-between">
+                  <span className="font-semibold text-cyan-300">{p.label}</span>
+                  <span className="text-[11px] text-slate-400">
+                    PWM {p.pwm} · IN {p.in1}/{p.in2} · ENC {p.encA}/{p.encB}
+                  </span>
+                </div>
+                <div className="grid grid-cols-2 gap-2">
+                  <button
+                    type="button"
+                    onClick={() => {
+                      applyField(invKey, invOn ? '0' : '1');
+                      setStatusMessage(`Set ${invKey}=${invOn ? 0 : 1}`);
+                    }}
+                    className={`min-h-[42px] px-2 py-1.5 rounded-lg border text-[11px] transition-colors ${
+                      invOn
+                        ? 'bg-cyan-500/20 border-cyan-400 text-cyan-200'
+                        : 'bg-[#0B1220] border-slate-800 text-slate-300'
+                    }`}
+                  >
+                    {invKey}={invOn ? '1' : '0'}
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      applyField(encKey, encOn ? '0' : '1');
+                      setStatusMessage(`Set ${encKey}=${encOn ? 0 : 1}`);
+                    }}
+                    className={`min-h-[42px] px-2 py-1.5 rounded-lg border text-[11px] transition-colors ${
+                      encOn
+                        ? 'bg-amber-500/20 border-amber-400 text-amber-200'
+                        : 'bg-[#0B1220] border-slate-800 text-slate-300'
+                    }`}
+                  >
+                    {encKey}={encOn ? '1 (flip)' : '0'}
+                  </button>
+                </div>
+              </div>
+            );
+          })}
+        </div>
+
+        {/* Desktop Pinout Table */}
+        <div className="hidden md:block overflow-x-auto">
           <table className="w-full text-left border-collapse text-xs font-mono tabular-nums">
             <thead>
-              <tr className="border-b border-slate-200 text-slate-500">
+              <tr className="border-b border-slate-800 text-slate-400">
                 <th className="py-2 pr-4 font-medium">Wheel</th>
                 <th className="py-2 px-3 font-medium">IN1</th>
                 <th className="py-2 px-3 font-medium">IN2</th>
@@ -541,40 +618,40 @@ export const ConfigAndPinoutPanel: React.FC<{
                 const invOn = gConfig[invProp] !== 0;
                 const encOn = gConfig[encProp] !== 0;
                 return (
-                  <tr key={p.id} className="border-b border-slate-100 text-slate-800">
-                    <td className="py-2 pr-4 font-semibold text-slate-900">{p.label}</td>
-                    <td className="py-2 px-3">GPIO {p.in1}</td>
-                    <td className="py-2 px-3">GPIO {p.in2}</td>
-                    <td className="py-2 px-3">GPIO {p.pwm}</td>
-                    <td className="py-2 px-3">GPIO {p.encA}</td>
-                    <td className="py-2 px-3">GPIO {p.encB}</td>
-                    <td className="py-2 px-3 text-center">
+                  <tr key={p.id} className="border-b border-slate-800/60 text-slate-200">
+                    <td className="py-2.5 pr-4 font-semibold text-cyan-300">{p.label}</td>
+                    <td className="py-2.5 px-3">GPIO {p.in1}</td>
+                    <td className="py-2.5 px-3">GPIO {p.in2}</td>
+                    <td className="py-2.5 px-3">GPIO {p.pwm}</td>
+                    <td className="py-2.5 px-3">GPIO {p.encA}</td>
+                    <td className="py-2.5 px-3">GPIO {p.encB}</td>
+                    <td className="py-2.5 px-3 text-center">
                       <button
                         type="button"
                         onClick={() => {
                           applyField(invKey, invOn ? '0' : '1');
                           setStatusMessage(`Set ${invKey}=${invOn ? 0 : 1}`);
                         }}
-                        className={`px-2.5 py-1 rounded border text-[11px] transition-colors ${
+                        className={`px-3 py-1.5 rounded-lg border text-[11px] transition-colors ${
                           invOn
-                            ? 'bg-slate-900 border-slate-900 text-white'
-                            : 'bg-slate-50 border-slate-200 text-slate-700 hover:bg-slate-100'
+                            ? 'bg-cyan-500/20 border-cyan-400 text-cyan-200'
+                            : 'bg-[#070B14] border-slate-800 text-slate-300 hover:border-slate-700'
                         }`}
                       >
                         {invKey}={invOn ? '1 (true)' : '0 (false)'}
                       </button>
                     </td>
-                    <td className="py-2 pl-3 text-right">
+                    <td className="py-2.5 pl-3 text-right">
                       <button
                         type="button"
                         onClick={() => {
                           applyField(encKey, encOn ? '0' : '1');
                           setStatusMessage(`Set ${encKey}=${encOn ? 0 : 1}`);
                         }}
-                        className={`px-2.5 py-1 rounded border text-[11px] transition-colors ${
+                        className={`px-3 py-1.5 rounded-lg border text-[11px] transition-colors ${
                           encOn
-                            ? 'bg-amber-600 border-amber-600 text-white'
-                            : 'bg-slate-50 border-slate-200 text-slate-700 hover:bg-slate-100'
+                            ? 'bg-amber-500/20 border-amber-400 text-amber-200'
+                            : 'bg-[#070B14] border-slate-800 text-slate-300 hover:border-slate-700'
                         }`}
                       >
                         {encKey}={encOn ? '1 (flip)' : '0 (norm)'}

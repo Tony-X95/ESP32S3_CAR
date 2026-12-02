@@ -3,10 +3,10 @@ import { gConfig } from '../sim/config';
 import { getActiveMotors, getActiveRpmHistory } from '../sim/runtime';
 
 const WHEEL_SERIES = [
-  { key: 'fl' as const, targetKey: 'flTarget' as const, label: 'FL', color: '#0891B2' },
-  { key: 'fr' as const, targetKey: 'frTarget' as const, label: 'FR', color: '#2563EB' },
-  { key: 'rl' as const, targetKey: 'rlTarget' as const, label: 'RL', color: '#D97706' },
-  { key: 'rr' as const, targetKey: 'rrTarget' as const, label: 'RR', color: '#059669' },
+  { key: 'fl' as const, targetKey: 'flTarget' as const, label: 'FL', color: '#22D3EE' },
+  { key: 'fr' as const, targetKey: 'frTarget' as const, label: 'FR', color: '#60A5FA' },
+  { key: 'rl' as const, targetKey: 'rlTarget' as const, label: 'RL', color: '#FBBF24' },
+  { key: 'rr' as const, targetKey: 'rrTarget' as const, label: 'RR', color: '#34D399' },
 ];
 
 export const PidTelemetryChart: React.FC<{ tick: number }> = () => {
@@ -18,11 +18,11 @@ export const PidTelemetryChart: React.FC<{ tick: number }> = () => {
   });
 
   const width = 820;
-  const height = 220;
+  const height = 230;
   const padL = 44;
   const padR = 16;
   const padT = 14;
-  const padB = 24;
+  const padB = 26;
   const plotW = width - padL - padR;
   const plotH = height - padT - padB;
 
@@ -57,18 +57,18 @@ export const PidTelemetryChart: React.FC<{ tick: number }> = () => {
   const gridLevels = [yMax, yMax / 2, 0, -yMax / 2, -yMax];
 
   return (
-    <div className="bg-white border border-slate-200 rounded-lg p-4">
-      <div className="flex flex-wrap items-center justify-between gap-4 mb-3">
+    <div className="hud-panel hud-reticle rounded-2xl p-4">
+      <div className="flex flex-wrap items-center justify-between gap-3 mb-3">
         <div>
-          <h3 className="text-sm font-semibold text-slate-900">
-            Closed-Loop PID Tracking (Current vs Target RPM)
+          <h3 className="font-display text-sm font-bold tracking-wide text-slate-100">
+            Closed-Loop PID Oscilloscope
           </h3>
-          <p className="text-xs text-slate-500 font-mono">
+          <p className="text-[11px] text-slate-400 font-mono tabular-nums">
             Kp={gConfig.kp.toFixed(2)} · Ki={gConfig.ki.toFixed(2)} · Kd={gConfig.kd.toFixed(2)} · α={gConfig.rpmFilterAlpha.toFixed(2)} · Loop={gConfig.pidIntervalMs}ms
           </p>
         </div>
 
-        <div className="flex items-center gap-2">
+        <div className="flex flex-wrap items-center gap-1.5">
           {WHEEL_SERIES.map((w) => {
             const active = visible[w.key];
             return (
@@ -78,10 +78,10 @@ export const PidTelemetryChart: React.FC<{ tick: number }> = () => {
                 onClick={() =>
                   setVisible((prev) => ({ ...prev, [w.key]: !prev[w.key] }))
                 }
-                className={`inline-flex items-center gap-1.5 px-2.5 py-1 rounded border text-xs font-mono transition-colors ${
+                className={`inline-flex items-center gap-1.5 min-h-[36px] px-3 py-1 rounded-lg border text-xs font-mono transition-colors ${
                   active
-                    ? 'bg-slate-900 border-slate-900 text-white'
-                    : 'bg-slate-50 border-slate-200 text-slate-500 hover:text-slate-800'
+                    ? 'bg-slate-800/90 border-cyan-500/40 text-slate-100'
+                    : 'bg-[#070B14] border-slate-800 text-slate-500 hover:text-slate-300'
                 }`}
               >
                 <span
@@ -95,10 +95,10 @@ export const PidTelemetryChart: React.FC<{ tick: number }> = () => {
         </div>
       </div>
 
-      <div className="w-full overflow-x-auto">
+      <div className="w-full overflow-hidden rounded-xl border border-slate-800 bg-[#060A11]">
         <svg
           viewBox={`0 0 ${width} ${height}`}
-          className="w-full h-56 block bg-slate-50/60 border border-slate-200 rounded"
+          className="w-full h-48 sm:h-60 block"
         >
           {gridLevels.map((lvl) => {
             const y = mapY(lvl);
@@ -110,7 +110,7 @@ export const PidTelemetryChart: React.FC<{ tick: number }> = () => {
                   y1={y}
                   x2={width - padR}
                   y2={y}
-                  stroke={isZero ? '#94A3B8' : '#E2E8F0'}
+                  stroke={isZero ? 'rgba(56, 189, 248, 0.35)' : 'rgba(30, 41, 59, 0.8)'}
                   strokeWidth={isZero ? 1.2 : 1}
                   strokeDasharray={isZero ? undefined : '3,3'}
                 />
@@ -118,7 +118,7 @@ export const PidTelemetryChart: React.FC<{ tick: number }> = () => {
                   x={padL - 6}
                   y={y + 3}
                   textAnchor="end"
-                  className="fill-slate-400 text-[10px] font-mono"
+                  className="fill-slate-500 text-[10px] font-mono"
                 >
                   {lvl.toFixed(0)}
                 </text>
@@ -139,7 +139,7 @@ export const PidTelemetryChart: React.FC<{ tick: number }> = () => {
                     stroke={w.color}
                     strokeWidth={1.3}
                     strokeDasharray="4,4"
-                    opacity={0.55}
+                    opacity={0.5}
                   />
                 )}
                 {actualPath && (
@@ -147,7 +147,7 @@ export const PidTelemetryChart: React.FC<{ tick: number }> = () => {
                     d={actualPath}
                     fill="none"
                     stroke={w.color}
-                    strokeWidth={2}
+                    strokeWidth={2.2}
                   />
                 )}
               </g>
@@ -157,18 +157,49 @@ export const PidTelemetryChart: React.FC<{ tick: number }> = () => {
           <text
             x={padL}
             y={height - 6}
-            className="fill-slate-400 text-[10px] font-mono"
+            className="fill-slate-500 text-[10px] font-mono"
           >
             Solid: Filtered Encoder RPM · Dashed: Target RPM
           </text>
         </svg>
       </div>
 
-      {/* Live PID State Table */}
-      <div className="mt-4 overflow-x-auto">
+      {/* Mobile Motor Telemetry Cards */}
+      <div className="mt-4 grid grid-cols-2 gap-2.5 md:hidden font-mono tabular-nums text-xs">
+        {motors.map((m) => (
+          <div
+            key={m.id}
+            className="rounded-xl border border-slate-800 bg-[#070B14] p-3 space-y-1.5"
+          >
+            <div className="flex items-center justify-between">
+              <span className="font-semibold text-cyan-300">m{m.id}</span>
+              <span className="text-[11px] text-slate-400">
+                PWM {m.pwmDuty} ({m.pwmCommand >= 0 ? '+' : '-'})
+              </span>
+            </div>
+            <div className="flex justify-between text-slate-200">
+              <span className="text-slate-400">RPM</span>
+              <span>
+                {m.currentRPM.toFixed(1)} / {m.targetRPM.toFixed(1)}
+              </span>
+            </div>
+            <div className="flex justify-between text-slate-300">
+              <span className="text-slate-400">Err</span>
+              <span>{m.error.toFixed(2)}</span>
+            </div>
+            <div className="flex justify-between text-slate-300">
+              <span className="text-slate-400">Odom</span>
+              <span>{m.dist().toFixed(3)} m</span>
+            </div>
+          </div>
+        ))}
+      </div>
+
+      {/* Desktop PID State Table */}
+      <div className="mt-4 hidden md:block overflow-x-auto">
         <table className="w-full text-left border-collapse text-xs font-mono tabular-nums">
           <thead>
-            <tr className="border-b border-slate-200 text-slate-500">
+            <tr className="border-b border-slate-800 text-slate-400">
               <th className="py-2 pr-4 font-medium">Motor</th>
               <th className="py-2 px-3 font-medium">Target RPM</th>
               <th className="py-2 px-3 font-medium">Current RPM</th>
@@ -180,16 +211,16 @@ export const PidTelemetryChart: React.FC<{ tick: number }> = () => {
           </thead>
           <tbody>
             {motors.map((m) => (
-              <tr key={m.id} className="border-b border-slate-100 text-slate-800">
-                <td className="py-2 pr-4 font-semibold text-slate-900">m{m.id}</td>
-                <td className="py-2 px-3">{m.targetRPM.toFixed(1)}</td>
-                <td className="py-2 px-3">{m.currentRPM.toFixed(1)}</td>
-                <td className="py-2 px-3">{m.error.toFixed(2)}</td>
-                <td className="py-2 px-3">{m.integral.toFixed(2)}</td>
-                <td className="py-2 px-3">
+              <tr key={m.id} className="border-b border-slate-800/60 text-slate-200">
+                <td className="py-2.5 pr-4 font-semibold text-cyan-300">m{m.id}</td>
+                <td className="py-2.5 px-3">{m.targetRPM.toFixed(1)}</td>
+                <td className="py-2.5 px-3">{m.currentRPM.toFixed(1)}</td>
+                <td className="py-2.5 px-3">{m.error.toFixed(2)}</td>
+                <td className="py-2.5 px-3">{m.integral.toFixed(2)}</td>
+                <td className="py-2.5 px-3">
                   {m.pwmDuty} / 255 ({m.pwmCommand >= 0 ? '+' : '-'})
                 </td>
-                <td className="py-2 pl-3 text-right">{m.dist().toFixed(4)} m</td>
+                <td className="py-2.5 pl-3 text-right">{m.dist().toFixed(4)} m</td>
               </tr>
             ))}
           </tbody>
