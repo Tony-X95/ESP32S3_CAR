@@ -11,6 +11,7 @@ bool shouldConnect = false;
 wl_status_t lastStatus = WL_IDLE_STATUS;
 unsigned long lastConnectAttemptMs = 0;
 
+// 断开旧连接并异步发起 STA 连网（SSID 为空时清除连接意图）
 void startStaConnect(const char *ssid, const char *password) {
     if (ssid == nullptr || ssid[0] == '\0') {
         shouldConnect = false;

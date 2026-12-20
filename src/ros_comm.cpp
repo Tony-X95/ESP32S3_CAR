@@ -61,22 +61,26 @@ AgentLocator agentLocator;
 // ==================== 自定义双传输层 (Serial / Wi-Fi UDP) ====================
 extern "C" {
 
+// 打开串口自定义传输（Arduino Serial 已在 setup 中打开，直接返回成功）
 bool serialTransportOpen(struct uxrCustomTransport *transport) {
   (void)transport;
   return true;
 }
 
+// 关闭串口自定义传输
 bool serialTransportClose(struct uxrCustomTransport *transport) {
   (void)transport;
   return true;
 }
 
+// 通过串口 Stream 发送 XRCE-DDS 数据帧
 size_t serialTransportWrite(struct uxrCustomTransport *transport, const uint8_t *buf, size_t len, uint8_t *errcode) {
   (void)errcode;
   Stream *stream = static_cast<Stream *>(transport->args);
   return stream->write(buf, len);
 }
 
+// 在指定超时时间内从串口 Stream 读取 XRCE-DDS 数据
 size_t serialTransportRead(struct uxrCustomTransport *transport, uint8_t *buf, size_t len, int timeout, uint8_t *errcode) {
   (void)errcode;
   Stream *stream = static_cast<Stream *>(transport->args);
@@ -84,18 +88,21 @@ size_t serialTransportRead(struct uxrCustomTransport *transport, uint8_t *buf, s
   return stream->readBytes(reinterpret_cast<char *>(buf), len);
 }
 
+// 打开 Wi-Fi UDP 传输并绑定本地 Agent 端口
 bool wifiTransportOpen(struct uxrCustomTransport *transport) {
   AgentLocator *locator = static_cast<AgentLocator *>(transport->args);
   udpClient.stop();
   return udpClient.begin(locator->port) != 0;
 }
 
+// 关闭 Wi-Fi UDP 传输并释放 UDP Socket
 bool wifiTransportClose(struct uxrCustomTransport *transport) {
   (void)transport;
   udpClient.stop();
   return true;
 }
 
+// 将 XRCE-DDS 数据包通过 UDP 发送至上位机 Agent 地址和端口
 size_t wifiTransportWrite(struct uxrCustomTransport *transport, const uint8_t *buf, size_t len, uint8_t *errcode) {
   (void)errcode;
   AgentLocator *locator = static_cast<AgentLocator *>(transport->args);
@@ -107,6 +114,7 @@ size_t wifiTransportWrite(struct uxrCustomTransport *transport, const uint8_t *b
   return sent;
 }
 
+// 在指定超时时间内轮询并读取 UDP 接收缓冲区中的 XRCE-DDS 数据包
 size_t wifiTransportRead(struct uxrCustomTransport *transport, uint8_t *buf, size_t len, int timeout, uint8_t *errcode) {
   (void)transport;
   (void)errcode;
@@ -131,6 +139,7 @@ size_t wifiTransportRead(struct uxrCustomTransport *transport, uint8_t *buf, siz
 
 } // extern "C"
 
+// 根据 useWifi 选择并注册 micro-ROS 自定义传输回调（Wi-Fi UDP 或 Serial）
 void applyTransport(bool useWifi) {
   activeWifiTransport = useWifi;
   if (useWifi) {
@@ -162,32 +171,37 @@ void applyTransport(bool useWifi) {
 }
 
 // ==================== micro-ROS 实体与消息 ====================
-rclc_support_t support;
-rcl_allocator_t allocator;
-rcl_node_t node;
-rclc_executor_t executor;
+// 核心运行时上下文与调度器
+rclc_support_t support;       // rclc 支持上下文（管理 rcl_context 与初始化选项）
+rcl_allocator_t allocator;    // micro-ROS 内存分配器
+rcl_node_t node;              // ROS 2 节点句柄（esp32s3_car_node）
+rclc_executor_t executor;     // rclc 执行器，负责轮询并触发订阅回调
 
-rcl_subscription_t cmdVelSub;
-rcl_subscription_t wheelCmdSub;
-rcl_subscription_t motorCmdSub;
-rcl_subscription_t configSetSub;
-rcl_subscription_t wifiSetSub;
+// 订阅者句柄（上限受 RMW_UXRCE_MAX_SUBSCRIPTIONS = 5 限制）
+rcl_subscription_t cmdVelSub;    // /cmd_vel：标准 Twist 速度控制指令
+rcl_subscription_t wheelCmdSub;  // /wheel_cmd：四轮目标转速指令 [FL, FR, RL, RR]
+rcl_subscription_t motorCmdSub;  // /motor_cmd：文本/JSON/按键控制指令
+rcl_subscription_t configSetSub; // /config_set：运行时参数配置与 NVS 操作指令
+rcl_subscription_t wifiSetSub;   // /wifi_set：Wi-Fi SSID/密码/Agent 与传输切换指令
 
-rcl_publisher_t motorInfoPub;
-rcl_publisher_t motorStatusPub;
-rcl_publisher_t configInfoPub;
-rcl_publisher_t wifiStatusPub;
+// 发布者句柄
+rcl_publisher_t motorInfoPub;   // /motor_info：12 路浮点遥测（当前RPM/目标RPM/里程）
+rcl_publisher_t motorStatusPub; // /motor_status：可读文本格式的电机运行状态
+rcl_publisher_t configInfoPub;  // /config_info：当前全部 RobotConfig 参数（JSON）
+rcl_publisher_t wifiStatusPub;  // /wifi_status：Wi-Fi 连接与传输链路状态（JSON）
 
-geometry_msgs__msg__Twist cmdVelMsg;
-std_msgs__msg__Float32MultiArray wheelCmdMsg;
-std_msgs__msg__String motorCmdMsg;
-std_msgs__msg__String configSetMsg;
-std_msgs__msg__String wifiSetMsg;
+// 订阅消息接收结构体（动态数组/字符串成员需在 initMessageBuffers 中绑定静态缓冲区）
+geometry_msgs__msg__Twist cmdVelMsg;             // /cmd_vel 接收消息
+std_msgs__msg__Float32MultiArray wheelCmdMsg;    // /wheel_cmd 接收消息
+std_msgs__msg__String motorCmdMsg;               // /motor_cmd 接收消息
+std_msgs__msg__String configSetMsg;              // /config_set 接收消息
+std_msgs__msg__String wifiSetMsg;                // /wifi_set 接收消息
 
-std_msgs__msg__Float32MultiArray motorInfoMsg;
-std_msgs__msg__String motorStatusMsg;
-std_msgs__msg__String configInfoMsg;
-std_msgs__msg__String wifiStatusMsg;
+// 发布消息发送结构体
+std_msgs__msg__Float32MultiArray motorInfoMsg;   // /motor_info 发送消息
+std_msgs__msg__String motorStatusMsg;            // /motor_status 发送消息
+std_msgs__msg__String configInfoMsg;             // /config_info 发送消息
+std_msgs__msg__String wifiStatusMsg;             // /wifi_status 发送消息
 
 float wheelCmdBuf[8] = {0};
 char motorCmdBuf[128] = {0};
@@ -199,6 +213,7 @@ char motorStatusBuf[128] = {0};
 char configInfoBuf[640] = {0};
 char wifiStatusBuf[320] = {0};
 
+// 将静态收发缓冲区绑定到各 ROS 2 消息结构体，避免运行期动态内存分配
 void initMessageBuffers() {
   memset(&cmdVelMsg, 0, sizeof(cmdVelMsg));
 
@@ -244,6 +259,7 @@ void initMessageBuffers() {
 }
 
 // ==================== 发布函数 ====================
+// 打包四轮当前转速、目标转速与累计里程并发布到 /motor_info
 void publishMotorInfo() {
   motorInfoBuf[0] = mFL.currentRPM;
   motorInfoBuf[1] = mFR.currentRPM;
@@ -265,6 +281,7 @@ void publishMotorInfo() {
   (void)rc;
 }
 
+// 格式化四轮状态与任务标志字符串并发布到 /motor_status
 void publishMotorStatus() {
   int n = snprintf(
     motorStatusBuf, sizeof(motorStatusBuf),
@@ -283,6 +300,7 @@ void publishMotorStatus() {
   (void)rc;
 }
 
+// 序列化当前配置 JSON 并发布到 /config_info
 void publishConfigInfo() {
   size_t len = configToJson(configInfoBuf, sizeof(configInfoBuf));
   configInfoMsg.data.size = len;
@@ -290,6 +308,7 @@ void publishConfigInfo() {
   (void)rc;
 }
 
+// 序列化当前 Wi-Fi 与传输状态 JSON 并发布到 /wifi_status
 void publishWifiStatus() {
   size_t len = wifiStatusToJson(
     wifiStatusBuf,
@@ -303,11 +322,13 @@ void publishWifiStatus() {
 }
 
 // ==================== 订阅回调 ====================
+// /cmd_vel 订阅回调：将 Twist 线速度与角速度转换为全向轮控制指令
 void cmdVelCallback(const void *msgin) {
   const auto *msg = static_cast<const geometry_msgs__msg__Twist *>(msgin);
   moveTwist((float)msg->linear.x, (float)msg->linear.y, (float)msg->angular.z);
 }
 
+// /wheel_cmd 订阅回调：直接设定四轮目标 RPM（需至少包含 4 个浮点值）
 void wheelCmdCallback(const void *msgin) {
   const auto *msg = static_cast<const std_msgs__msg__Float32MultiArray *>(msgin);
   if (msg->data.size >= 4) {
@@ -316,6 +337,7 @@ void wheelCmdCallback(const void *msgin) {
   }
 }
 
+// /motor_cmd 订阅回调：截断并补 '\0' 后交由 parseCmd 解析文本指令
 void motorCmdCallback(const void *msgin) {
   const auto *msg = static_cast<const std_msgs__msg__String *>(msgin);
   size_t len = msg->data.size;
@@ -326,6 +348,7 @@ void motorCmdCallback(const void *msgin) {
   parseCmd(String(motorCmdBuf));
 }
 
+// 根据配置应用结果执行 Wi-Fi 重连、状态回发及传输方式切换标记
 void handleConfigResult(const ConfigApplyResult &res) {
   if (res.wifiChanged) {
     if (gConfig.wifiSsid[0] != '\0') {
@@ -351,6 +374,7 @@ void handleConfigResult(const ConfigApplyResult &res) {
   }
 }
 
+// /config_set 订阅回调：解析并应用配置变更，并按需触发传输切换
 void configSetCallback(const void *msgin) {
   const auto *msg = static_cast<const std_msgs__msg__String *>(msgin);
   size_t len = msg->data.size;
@@ -371,6 +395,7 @@ void configSetCallback(const void *msgin) {
   handleConfigResult(res);
 }
 
+// /wifi_set 订阅回调：处理 Wi-Fi 快捷指令（status/connect/disconnect/wifi/serial）或参数配置
 void wifiSetCallback(const void *msgin) {
   const auto *msg = static_cast<const std_msgs__msg__String *>(msgin);
   size_t len = msg->data.size;
@@ -435,6 +460,7 @@ void wifiSetCallback(const void *msgin) {
 }
 
 // ==================== micro-ROS 生命周期管理 ====================
+// 销毁所有 micro-ROS 订阅者、发布者、执行器、节点与支持上下文
 void destroyEntities() {
   if (rcl_context_is_valid(&support.context)) {
     rmw_context_t *rmw_context = rcl_context_get_rmw_context(&support.context);
@@ -459,6 +485,7 @@ void destroyEntities() {
   (void)rc;
 }
 
+// 初始化 micro-ROS 支持上下文、节点、发布者、订阅者与执行器
 bool createEntities() {
   allocator = rcl_get_default_allocator();
   memset(&support, 0, sizeof(support));
@@ -617,6 +644,7 @@ void checkBootRecoveryButton(unsigned long now) {
   }
 }
 
+// 在等待连接阶段探测 Agent（Wi-Fi 模式下优先探测 UDP，并按周期轮询串口兜底）
 bool probeAgentOnWaiting(unsigned long now) {
   if (!gConfig.useWifiTransport) {
     applyTransport(false);

@@ -68,7 +68,7 @@ void Motor::update(float dt) {
 float Motor::dist() {
     noInterrupts();
     long p = pulses;
-    interrupts();
+    interrupts();  // 避免读写过程被打断，保证数据的原子性
     if (inv != encInv) p = -p;
     return (p / gConfig.pulsesPerRev) * gConfig.wheelCircum;
 }
@@ -79,6 +79,7 @@ Motor mFR = {16, 17, 18, 8,    9,    true};
 Motor mRL = {10, 11, 12, 13, 14, true};
 Motor mRR = {21, 47, 48, 1,    2,    true};
 
+// 四路编码器 A 相上升沿中断：读取 B 相电平判定正反转并累计脉冲
 static void IRAM_ATTR isrFL() { mFL.pulses += (gpio_get_level((gpio_num_t)mFL.encB) == 0) ? 1 : -1; }
 static void IRAM_ATTR isrFR() { mFR.pulses += (gpio_get_level((gpio_num_t)mFR.encB) == 0) ? 1 : -1; }
 static void IRAM_ATTR isrRL() { mRL.pulses += (gpio_get_level((gpio_num_t)mRL.encB) == 0) ? 1 : -1; }
@@ -95,6 +96,7 @@ static float holdFL = 0, holdFR = 0, holdRL = 0, holdRR = 0;
 
 static unsigned long tPid = 0;
 
+// 基于四轮里程差估算航向偏转，并按 yawKp 计算限幅后的纠偏角速度（RPM）
 static float computeYawCorrection(float refFL, float refFR, float refRL, float refRR, float maxCorrRpm) {
     if (gConfig.yawKp <= 0.0f || gConfig.wheelCircum <= 0.001f) {
         return 0.0f;
@@ -160,6 +162,7 @@ void moveTwist(float linearX, float linearY, float angularZ) {
     }
 }
 
+// 从简单 JSON 字符串中提取指定键对应的浮点数值，未找到则返回 defVal
 static float extractJsonNum(const String &src, const String &key, float defVal) {
     int idx = src.indexOf(key);
     if (idx == -1) return defVal;
@@ -278,6 +281,7 @@ void parseCmd(String cmd) {
 }
 
 // ==================== 5. 初始化与周期更新 ====================
+// 将 gConfig 中的四轮电机与编码器极性配置同步到各 Motor 实例
 static void syncMotorPolarity() {
     mFL.inv = (gConfig.invFl != 0);
     mFR.inv = (gConfig.invFr != 0);

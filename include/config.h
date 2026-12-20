@@ -59,12 +59,16 @@ struct ConfigApplyResult {
 extern RobotConfig gConfig;
 
 // ==================== 2. 配置管理接口 ====================
+// 初始化全局配置：写入默认值并从 ESP32 NVS 加载已保存的配置
 void configInit();
+// 将内存中的全局配置恢复为出厂默认值（不自动写入 Flash）
 void configReset();
+// 从 ESP32 NVS Flash 加载配置到 gConfig，返回是否成功打开命名空间
 bool configLoad();
+// 将当前 gConfig 持久化保存到 ESP32 NVS Flash
 bool configSave();
 
-// 解析并应用配置更新（支持 JSON 或 key=value 列表以及 save/reset/load/get 命令）
+// 解析并应用配置更新（支持 JSON 或 key=value 列表以及 save/reset/load/get 命令），通过 result 返回变更细节
 bool configApply(const char *cmd, ConfigApplyResult *result = nullptr);
 
 // 序列化当前全部配置为紧凑 JSON 字符串（密码仅输出 has_pwd 标志），返回写入长度

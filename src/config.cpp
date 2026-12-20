@@ -60,6 +60,7 @@ const ConfigField CONFIG_FIELDS[] = {
 
 constexpr size_t NUM_CONFIG_FIELDS = sizeof(CONFIG_FIELDS) / sizeof(CONFIG_FIELDS[0]);
 
+// 同步派生配置（轮周长、速度上限及符号/极性规范化）
 void syncDerived() {
     gConfig.wheelCircum = PI * gConfig.wheelDiameter;
     if (gConfig.keyRpm > gConfig.maxRpm) {
@@ -78,6 +79,7 @@ void syncDerived() {
     gConfig.encRr = gConfig.encRr ? 1 : 0;
 }
 
+// 将全局配置结构体恢复为默认出厂值
 void setDefaults() {
     gConfig.pulsesPerRev = 616.0f;
     gConfig.pwmDeadzone = 15;
@@ -123,6 +125,7 @@ void setDefaults() {
     syncDerived();
 }
 
+// 安全拷贝 Arduino String 到固定长度字符数组并保证以 '\0' 结尾
 void copySafeStr(char *dst, size_t dstSize, const String &src) {
     if (dst == nullptr || dstSize == 0) return;
     size_t len = src.length();
@@ -131,6 +134,7 @@ void copySafeStr(char *dst, size_t dstSize, const String &src) {
     dst[len] = '\0';
 }
 
+// 去除首尾空白和成对引号，并还原转义引号与反斜杠
 String cleanToken(String tok) {
     tok.trim();
     if (tok.length() >= 2 &&
@@ -144,6 +148,7 @@ String cleanToken(String tok) {
     return tok;
 }
 
+// 判断字符串是否表示布尔真值（1/true/yes/on）
 bool isTruthy(const String &val) {
     String v = val;
     v.trim();
@@ -151,6 +156,7 @@ bool isTruthy(const String &val) {
     return (v == "1" || v == "true" || v == "yes" || v == "on");
 }
 
+// 判断字符串是否表示布尔假值（0/false/no/off）
 bool isFalsy(const String &val) {
     String v = val;
     v.trim();
@@ -217,6 +223,7 @@ String nextTopLevelPair(const String &src, int &pos) {
     return src.substring(start);
 }
 
+// 在 CONFIG_FIELDS 表中查找数值字段并将输入值裁剪到合法区间后写入
 bool applyNumericField(const String &key, const String &valRaw) {
     for (size_t i = 0; i < NUM_CONFIG_FIELDS; ++i) {
         const ConfigField &f = CONFIG_FIELDS[i];
